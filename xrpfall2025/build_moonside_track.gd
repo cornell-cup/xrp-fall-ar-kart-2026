@@ -12,9 +12,19 @@ const COLOR_MAGENTA := Color("#FF0077")
 const COLOR_PURPLE := Color("#9D00FF")
 const COLOR_YELLOW := Color("#FFEE00")
 const COLOR_GREEN := Color("#00FF66")
+const COLOR_CYAN := Color("#00E5FF")
 
 const EDGE_CREASE_DOT_THRESHOLD := 0.98
 const POSITION_QUANTIZE_SCALE := 10000.0
+
+# Skyline & cyan grid floor placement in track-meter coordinates (1.0 = 50.0 world units in main.tscn).
+# Y = 0.0094 sits cleanly above main.tscn's Ground (0.45 / 50 = 0.009) and below the road top (0.01).
+const SKYLINE_CENTER := Vector3(0.5, 0.0, 0.25)
+const SKYLINE_FLOOR_Y := 0.0094
+const SKYLINE_SEED := 19940827
+const GRID_HALF_EXTENT := 7.5
+const GRID_SPACING := 0.5
+const GRID_LINE_HALF_WIDTH := 0.0055
 
 
 func _run() -> void:
@@ -34,6 +44,7 @@ func _run() -> void:
 	_apply_track_materials(root, black_mat, track_yellow_mat)
 	_configure_world_environment(root)
 	_process_environment_props(root, black_mat)
+	_build_moonside_skyline(root, black_mat)
 
 	var packed_out := PackedScene.new()
 	var pack_err := packed_out.pack(root)
@@ -398,3 +409,262 @@ func _vec3i_less(a: Vector3i, b: Vector3i) -> bool:
 	if a.y != b.y:
 		return a.y < b.y
 	return a.z < b.z
+
+
+func _build_moonside_skyline(root: Node, black_mat: StandardMaterial3D) -> void:
+	var existing := root.get_node_or_null("MoonsideSkyline")
+	if existing != null:
+		existing.free()
+
+	var skyline := Node3D.new()
+	skyline.name = "MoonsideSkyline"
+	root.add_child(skyline)
+	skyline.owner = root
+
+	# 1. Cyan neon grid floor across the outer perimeter (occluded beneath the solid black road)
+	var grid_mat := _make_neon_material(COLOR_CYAN, 1.25, 0)
+	var grid_mesh := _build_cyan_grid_mesh()
+	var grid_inst := MeshInstance3D.new()
+	grid_inst.name = "CyanGridFloor"
+	grid_inst.mesh = grid_mesh
+	grid_inst.material_override = grid_mat
+	grid_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	skyline.add_child(grid_inst)
+	grid_inst.owner = root
+
+	# 2. Procedurally generate two concentric rings of Moonside neon wireframe skyscrapers
+	var occluder_mat := black_mat.duplicate() as StandardMaterial3D
+	occluder_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var palette_mats := {
+		"Cyan": _make_neon_material(COLOR_CYAN, 1.65, 1),
+		"Magenta": _make_neon_material(COLOR_MAGENTA, 1.6, 1),
+		"Purple": _make_neon_material(COLOR_PURPLE, 1.85, 1),
+		"Yellow": _make_neon_material(COLOR_YELLOW, 1.6, 1),
+		"Green": _make_neon_material(COLOR_GREEN, 1.65, 1),
+	}
+	var color_cycle := ["Cyan", "Magenta", "Purple", "Cyan", "Yellow", "Magenta", "Purple", "Green"]
+
+	var occluder_verts := PackedVector3Array()
+	var wire_buckets := {
+		"Cyan": PackedVector3Array(),
+		"Magenta": PackedVector3Array(),
+		"Purple": PackedVector3Array(),
+		"Yellow": PackedVector3Array(),
+		"Green": PackedVector3Array(),
+	}
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = SKYLINE_SEED
+
+	# Inner ring: 24 mid-rise & tall towers outside all EnvironmentProps (clear of pitsOfficeCorner & outer trees)
+	_generate_skyline_ring(rng, 24, 2.75, 3.25, 0.45, 0.95, 3.0, 0.42, 0.82, color_cycle, occluder_verts, wire_buckets, 0.0)
+	# Outer ring: 28 towering hero skyscrapers behind the inner ring for layered skyline silhouettes
+	_generate_skyline_ring(rng, 28, 4.35, 4.85, 0.75, 2.1, 5.1, 0.58, 1.15, color_cycle, occluder_verts, wire_buckets, PI / 28.0)
+
+	var occ_mesh := _array_mesh_from_triangles(occluder_verts)
+	if occ_mesh != null:
+		var occ_inst := MeshInstance3D.new()
+		occ_inst.name = "SkylineOccluders"
+		occ_inst.mesh = occ_mesh
+		occ_inst.material_override = occluder_mat
+		occ_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		skyline.add_child(occ_inst)
+		occ_inst.owner = root
+
+	for color_name in wire_buckets.keys():
+		var wire_mesh := _array_mesh_from_triangles(wire_buckets[color_name] as PackedVector3Array)
+		if wire_mesh == null:
+			continue
+		var wire_inst := MeshInstance3D.new()
+		wire_inst.name = "SkylineWire_%s" % color_name
+		wire_inst.mesh = wire_mesh
+		wire_inst.material_override = palette_mats[color_name]
+		wire_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		skyline.add_child(wire_inst)
+		wire_inst.owner = root
+
+
+func _build_cyan_grid_mesh() -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var cx := SKYLINE_CENTER.x
+	var cz := SKYLINE_CENTER.z
+	var min_x := cx - GRID_HALF_EXTENT
+	var max_x := cx + GRID_HALF_EXTENT
+	var min_z := cz - GRID_HALF_EXTENT
+	var max_z := cz + GRID_HALF_EXTENT
+	var y := SKYLINE_FLOOR_Y
+	var hw := GRID_LINE_HALF_WIDTH
+
+	var steps := int(round((GRID_HALF_EXTENT * 2.0) / GRID_SPACING))
+	for i in range(steps + 1):
+		var offset := -GRID_HALF_EXTENT + float(i) * GRID_SPACING
+
+		# Line parallel to Z axis at x = cx + offset
+		var lx := cx + offset
+		_append_quad(
+			verts,
+			Vector3(lx - hw, y, min_z),
+			Vector3(lx + hw, y, min_z),
+			Vector3(lx + hw, y, max_z),
+			Vector3(lx - hw, y, max_z)
+		)
+
+		# Line parallel to X axis at z = cz + offset
+		var lz := cz + offset
+		_append_quad(
+			verts,
+			Vector3(min_x, y, lz - hw),
+			Vector3(max_x, y, lz - hw),
+			Vector3(max_x, y, lz + hw),
+			Vector3(min_x, y, lz + hw)
+		)
+
+	return _array_mesh_from_triangles(verts)
+
+
+func _generate_skyline_ring(
+	rng: RandomNumberGenerator,
+	count: int,
+	rx: float,
+	rz: float,
+	radial_jitter: float,
+	min_h: float,
+	max_h: float,
+	min_w: float,
+	max_w: float,
+	color_cycle: Array,
+	occluder_verts: PackedVector3Array,
+	wire_buckets: Dictionary,
+	angle_offset: float
+) -> void:
+	for i in count:
+		var base_angle := angle_offset + (TAU * float(i) / float(count))
+		var angle := base_angle + rng.randf_range(-0.04, 0.04)
+		var r_jit := rng.randf_range(0.0, radial_jitter)
+		var bx := SKYLINE_CENTER.x + (rx + r_jit) * cos(angle)
+		var bz := SKYLINE_CENTER.z + (rz + r_jit) * sin(angle)
+
+		var bw := rng.randf_range(min_w, max_w)
+		var bd := rng.randf_range(min_w, max_w)
+		var bh := rng.randf_range(min_h, max_h)
+
+		var color_name: String = color_cycle[(i + rng.randi_range(0, 2)) % color_cycle.size()]
+		var wire_verts: PackedVector3Array = wire_buckets[color_name]
+
+		# Main tower body
+		var base_center := Vector3(bx, SKYLINE_FLOOR_Y, bz)
+		_append_building_box(occluder_verts, wire_verts, base_center, Vector3(bw, bh, bd), 0.012, rng.randi_range(0, 2))
+
+		# Optional stepped upper penthouse tier (~55% of towers)
+		var roof_y := SKYLINE_FLOOR_Y + bh
+		if rng.randf() < 0.55:
+			var tw := bw * rng.randf_range(0.5, 0.72)
+			var td := bd * rng.randf_range(0.5, 0.72)
+			var th := bh * rng.randf_range(0.18, 0.34)
+			_append_building_box(occluder_verts, wire_verts, Vector3(bx, roof_y, bz), Vector3(tw, th, td), 0.010, 0)
+			roof_y += th
+
+		# Optional glowing rooftop spire (~35% of towers)
+		if rng.randf() < 0.35:
+			var spire_h := rng.randf_range(0.35, 0.95)
+			_append_edge_tube(
+				wire_verts,
+				Vector3(bx, roof_y, bz),
+				Vector3(bx, roof_y + spire_h, bz),
+				Vector3(1.0, 0.0, 0.0),
+				0.0085
+			)
+
+		wire_buckets[color_name] = wire_verts
+
+
+func _append_building_box(
+	occluder_verts: PackedVector3Array,
+	wire_verts: PackedVector3Array,
+	base_center: Vector3,
+	size: Vector3,
+	edge_half_w: float,
+	facade_style: int
+) -> void:
+	var hx := size.x * 0.5
+	var hz := size.z * 0.5
+	var y0 := base_center.y
+	var y1 := base_center.y + size.y
+	var cx := base_center.x
+	var cz := base_center.z
+
+	var b00 := Vector3(cx - hx, y0, cz - hz)
+	var b10 := Vector3(cx + hx, y0, cz - hz)
+	var b11 := Vector3(cx + hx, y0, cz + hz)
+	var b01 := Vector3(cx - hx, y0, cz + hz)
+
+	var t00 := Vector3(cx - hx, y1, cz - hz)
+	var t10 := Vector3(cx + hx, y1, cz - hz)
+	var t11 := Vector3(cx + hx, y1, cz + hz)
+	var t01 := Vector3(cx - hx, y1, cz + hz)
+
+	# Solid pitch-black occluder walls + roof
+	_append_quad(occluder_verts, b00, b10, t10, t00) # North (-Z)
+	_append_quad(occluder_verts, b11, b01, t01, t11) # South (+Z)
+	_append_quad(occluder_verts, b01, b00, t00, t01) # West (-X)
+	_append_quad(occluder_verts, b10, b11, t11, t10) # East (+X)
+	_append_quad(occluder_verts, t00, t10, t11, t01) # Top (+Y)
+
+	# 4 vertical corner edges
+	_append_edge_tube(wire_verts, b00, t00, Vector3(-1, 0, -1).normalized(), edge_half_w)
+	_append_edge_tube(wire_verts, b10, t10, Vector3(1, 0, -1).normalized(), edge_half_w)
+	_append_edge_tube(wire_verts, b11, t11, Vector3(1, 0, 1).normalized(), edge_half_w)
+	_append_edge_tube(wire_verts, b01, t01, Vector3(-1, 0, 1).normalized(), edge_half_w)
+
+	# 4 roof edges
+	_append_edge_tube(wire_verts, t00, t10, Vector3(0, 1, -1).normalized(), edge_half_w)
+	_append_edge_tube(wire_verts, t10, t11, Vector3(1, 1, 0).normalized(), edge_half_w)
+	_append_edge_tube(wire_verts, t11, t01, Vector3(0, 1, 1).normalized(), edge_half_w)
+	_append_edge_tube(wire_verts, t01, t00, Vector3(-1, 1, 0).normalized(), edge_half_w)
+
+	# 4 base perimeter edges
+	_append_edge_tube(wire_verts, b00, b10, Vector3(0, 0, -1), edge_half_w * 0.85)
+	_append_edge_tube(wire_verts, b10, b11, Vector3(1, 0, 0), edge_half_w * 0.85)
+	_append_edge_tube(wire_verts, b11, b01, Vector3(0, 0, 1), edge_half_w * 0.85)
+	_append_edge_tube(wire_verts, b01, b00, Vector3(-1, 0, 0), edge_half_w * 0.85)
+
+	# Architectural facade neon accents (horizontal floor bands or vertical ribs)
+	var detail_w := edge_half_w * 0.52
+	if facade_style == 1:
+		var band_step := 0.42
+		var cur_y := y0 + band_step
+		while cur_y < y1 - 0.18:
+			var r00 := Vector3(cx - hx, cur_y, cz - hz)
+			var r10 := Vector3(cx + hx, cur_y, cz - hz)
+			var r11 := Vector3(cx + hx, cur_y, cz + hz)
+			var r01 := Vector3(cx - hx, cur_y, cz + hz)
+			_append_edge_tube(wire_verts, r00, r10, Vector3(0, 0, -1), detail_w)
+			_append_edge_tube(wire_verts, r10, r11, Vector3(1, 0, 0), detail_w)
+			_append_edge_tube(wire_verts, r11, r01, Vector3(0, 0, 1), detail_w)
+			_append_edge_tube(wire_verts, r01, r00, Vector3(-1, 0, 0), detail_w)
+			cur_y += band_step
+	elif facade_style == 2:
+		var cols := 2
+		for c in range(1, cols + 1):
+			var frac := float(c) / float(cols + 1)
+			var vx := lerpf(cx - hx, cx + hx, frac)
+			var vz := lerpf(cz - hz, cz + hz, frac)
+			var wy0 := y0 + 0.08
+			var wy1 := y1 - 0.08
+			if wy1 > wy0:
+				_append_edge_tube(wire_verts, Vector3(vx, wy0, cz - hz), Vector3(vx, wy1, cz - hz), Vector3(0, 0, -1), detail_w)
+				_append_edge_tube(wire_verts, Vector3(vx, wy0, cz + hz), Vector3(vx, wy1, cz + hz), Vector3(0, 0, 1), detail_w)
+				_append_edge_tube(wire_verts, Vector3(cx - hx, wy0, vz), Vector3(cx - hx, wy1, vz), Vector3(-1, 0, 0), detail_w)
+				_append_edge_tube(wire_verts, Vector3(cx + hx, wy0, vz), Vector3(cx + hx, wy1, vz), Vector3(1, 0, 0), detail_w)
+
+
+func _array_mesh_from_triangles(tri_verts: PackedVector3Array) -> ArrayMesh:
+	if tri_verts.is_empty():
+		return null
+	var out_mesh := ArrayMesh.new()
+	var out_arrays := []
+	out_arrays.resize(Mesh.ARRAY_MAX)
+	out_arrays[Mesh.ARRAY_VERTEX] = tri_verts
+	out_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arrays)
+	return out_mesh
