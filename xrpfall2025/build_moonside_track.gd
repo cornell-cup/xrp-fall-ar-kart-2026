@@ -14,7 +14,6 @@ const COLOR_YELLOW := Color("#FFEE00")
 const COLOR_GREEN := Color("#00FF66")
 
 const EDGE_CREASE_DOT_THRESHOLD := 0.98
-const EDGE_NORMAL_NUDGE := 0.001
 const POSITION_QUANTIZE_SCALE := 10000.0
 
 
@@ -30,7 +29,7 @@ func _run() -> void:
 		return
 
 	var black_mat := _make_black_material()
-	var track_yellow_mat := _make_neon_material(COLOR_YELLOW, 1.4, 0)
+	var track_yellow_mat := _make_neon_material(COLOR_YELLOW, 1.85, 0)
 
 	_apply_track_materials(root, black_mat, track_yellow_mat)
 	_configure_world_environment(root)
@@ -62,6 +61,7 @@ func _make_black_material() -> StandardMaterial3D:
 func _make_neon_material(color: Color, energy: float, render_priority: int) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	# Drive HDR luminance above 1.0 in unshaded albedo while also setting emission fields.
 	mat.albedo_color = Color(color.r * energy, color.g * energy, color.b * energy, 1.0)
 	mat.emission_enabled = true
@@ -105,10 +105,10 @@ func _configure_world_environment(root: Node) -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = AMBIENT_COLOR
 	env.glow_enabled = true
-	env.glow_intensity = 0.45
-	env.glow_strength = 0.75
-	env.glow_bloom = 0.05
-	env.glow_hdr_threshold = 1.05
+	env.glow_intensity = 0.75
+	env.glow_strength = 0.95
+	env.glow_bloom = 0.12
+	env.glow_hdr_threshold = 0.95
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	we.environment = env
 
@@ -124,10 +124,11 @@ func _process_environment_props(root: Node, black_mat: StandardMaterial3D) -> vo
 			root.set_editable_instance(child, true)
 
 	var neon_materials := {
-		"magenta": _make_neon_material(COLOR_MAGENTA, 1.35, 1),
-		"purple": _make_neon_material(COLOR_PURPLE, 1.5, 1),
-		"yellow": _make_neon_material(COLOR_YELLOW, 1.3, 1),
-		"green": _make_neon_material(COLOR_GREEN, 1.35, 1),
+		"magenta": _make_neon_material(COLOR_MAGENTA, 1.65, 1),
+		"purple": _make_neon_material(COLOR_PURPLE, 1.95, 1),
+		"yellow": _make_neon_material(COLOR_YELLOW, 1.75, 1),
+		"yellow_fill": _make_neon_material(COLOR_YELLOW, 1.55, 0),
+		"green": _make_neon_material(COLOR_GREEN, 1.95, 1),
 	}
 	var edge_mesh_cache: Dictionary = {}
 
@@ -138,14 +139,22 @@ func _process_environment_props(root: Node, black_mat: StandardMaterial3D) -> vo
 		if mesh_inst == null or mesh_inst.name == "NeonEdges" or mesh_inst.mesh == null:
 			continue
 
-		mesh_inst.material_override = black_mat
+		var prop_kind := _classify_prop_kind(mesh_inst, props)
+		if prop_kind == "barrier":
+			# Fill barricades with solid neon yellow so they stand out on turns.
+			mesh_inst.material_override = neon_materials["yellow_fill"]
+		else:
+			mesh_inst.material_override = black_mat
+
+		var half_width := _get_edge_tube_half_width(prop_kind)
+		var cache_key := "%s|%.4f" % [str(mesh_inst.mesh.get_rid().get_id()), half_width]
 
 		var edge_mesh: ArrayMesh
-		if edge_mesh_cache.has(mesh_inst.mesh):
-			edge_mesh = edge_mesh_cache[mesh_inst.mesh]
+		if edge_mesh_cache.has(cache_key):
+			edge_mesh = edge_mesh_cache[cache_key]
 		else:
-			edge_mesh = _build_crease_edge_mesh(mesh_inst.mesh)
-			edge_mesh_cache[mesh_inst.mesh] = edge_mesh
+			edge_mesh = _build_crease_edge_mesh(mesh_inst.mesh, half_width)
+			edge_mesh_cache[cache_key] = edge_mesh
 
 		if edge_mesh == null:
 			continue
@@ -154,7 +163,7 @@ func _process_environment_props(root: Node, black_mat: StandardMaterial3D) -> vo
 		if existing_edges != null:
 			existing_edges.free()
 
-		var color_key := _classify_prop_color(mesh_inst, props)
+		var color_key := _color_key_for_kind(prop_kind)
 		var edges_inst := MeshInstance3D.new()
 		edges_inst.name = "NeonEdges"
 		edges_inst.mesh = edge_mesh
@@ -164,7 +173,7 @@ func _process_environment_props(root: Node, black_mat: StandardMaterial3D) -> vo
 		edges_inst.owner = root
 
 
-func _classify_prop_color(mesh_inst: Node, props_root: Node) -> String:
+func _classify_prop_kind(mesh_inst: Node, props_root: Node) -> String:
 	var tokens: Array[String] = []
 	var cur: Node = mesh_inst
 	while cur != null and cur != props_root:
@@ -175,21 +184,53 @@ func _classify_prop_color(mesh_inst: Node, props_root: Node) -> String:
 
 	for t in tokens:
 		if t.contains("grandstand"):
-			return "magenta"
+			return "grandstand"
 	for t in tokens:
 		if t.contains("pits") or t.contains("tent"):
-			return "purple"
+			return "purple_struct"
 	for t in tokens:
 		if t.contains("tree"):
-			return "green"
+			return "tree"
 	for t in tokens:
-		if t.contains("overhead") or t.contains("startline") or t.contains("flag") or t.contains("barrier"):
+		if t.contains("barrier"):
+			return "barrier"
+	for t in tokens:
+		if t.contains("flag"):
+			return "flag"
+	return "gate"
+
+
+func _color_key_for_kind(prop_kind: String) -> String:
+	match prop_kind:
+		"grandstand":
+			return "magenta"
+		"purple_struct":
+			return "purple"
+		"tree":
+			return "green"
+		_:
 			return "yellow"
-	return "yellow"
 
 
-func _build_crease_edge_mesh(src_mesh: Mesh) -> ArrayMesh:
-	var line_verts := PackedVector3Array()
+func _get_edge_tube_half_width(prop_kind: String) -> float:
+	match prop_kind:
+		"tree":
+			# Thicker 3D edge tubes on trees so their silhouette and facets pop clearly at a distance.
+			return 0.0085
+		"grandstand":
+			return 0.0045
+		"purple_struct":
+			return 0.0065
+		"flag":
+			return 0.0025
+		"barrier":
+			return 0.0045
+		_:
+			return 0.0065
+
+
+func _build_crease_edge_mesh(src_mesh: Mesh, half_width: float) -> ArrayMesh:
+	var tri_verts := PackedVector3Array()
 
 	for surf_idx in src_mesh.get_surface_count():
 		if src_mesh.surface_get_primitive_type(surf_idx) != Mesh.PRIMITIVE_TRIANGLES:
@@ -249,19 +290,71 @@ func _build_crease_edge_mesh(src_mesh: Mesh) -> ArrayMesh:
 			else:
 				avg_n = normals[0] as Vector3
 
-			var offset := avg_n * EDGE_NORMAL_NUDGE
-			line_verts.append((edge_data["p0"] as Vector3) + offset)
-			line_verts.append((edge_data["p1"] as Vector3) + offset)
+			_append_edge_tube(
+				tri_verts,
+				edge_data["p0"] as Vector3,
+				edge_data["p1"] as Vector3,
+				avg_n,
+				half_width
+			)
 
-	if line_verts.is_empty():
+	if tri_verts.is_empty():
 		return null
 
 	var out_mesh := ArrayMesh.new()
 	var out_arrays := []
 	out_arrays.resize(Mesh.ARRAY_MAX)
-	out_arrays[Mesh.ARRAY_VERTEX] = line_verts
-	out_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, out_arrays)
+	out_arrays[Mesh.ARRAY_VERTEX] = tri_verts
+	out_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arrays)
 	return out_mesh
+
+
+func _append_edge_tube(verts: PackedVector3Array, p0: Vector3, p1: Vector3, outward_n: Vector3, w: float) -> void:
+	var delta := p1 - p0
+	var seg_len := delta.length()
+	if seg_len < 1e-6:
+		return
+	var dir := delta / seg_len
+
+	var up := outward_n - dir * outward_n.dot(dir)
+	if up.length_squared() < 1e-6:
+		var fallback := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT
+		up = dir.cross(fallback)
+	up = up.normalized()
+	var side := dir.cross(up).normalized()
+
+	var ext := dir * (w * 0.45)
+	var a := p0 - ext
+	var b := p1 + ext
+
+	var o_bl := -side * w - up * (w * 0.15)
+	var o_br := side * w - up * (w * 0.15)
+	var o_tl := -side * w + up * (w * 1.35)
+	var o_tr := side * w + up * (w * 1.35)
+
+	var a_bl := a + o_bl
+	var a_br := a + o_br
+	var a_tl := a + o_tl
+	var a_tr := a + o_tr
+
+	var b_bl := b + o_bl
+	var b_br := b + o_br
+	var b_tl := b + o_tl
+	var b_tr := b + o_tr
+
+	_append_quad(verts, a_tl, b_tl, b_tr, a_tr)
+	_append_quad(verts, a_bl, b_bl, b_tl, a_tl)
+	_append_quad(verts, a_tr, b_tr, b_br, a_br)
+	_append_quad(verts, a_br, b_br, b_bl, a_bl)
+
+
+func _append_quad(verts: PackedVector3Array, v0: Vector3, v1: Vector3, v2: Vector3, v3: Vector3) -> void:
+	verts.append(v0)
+	verts.append(v1)
+	verts.append(v2)
+	verts.append(v0)
+	verts.append(v2)
+	verts.append(v3)
 
 
 func _record_edge(edge_map: Dictionary, a: Vector3, b: Vector3, face_normal: Vector3) -> void:

@@ -21,27 +21,28 @@ _data = {
 }
 point_count = 8
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ftsv3"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_b0sf5"]
 shading_mode = 0
 albedo_color = Color(0.0117647, 0.0117647, 0.0235294, 1)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_60b2s"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4suon"]
 shading_mode = 0
-albedo_color = Color(2.5, 2.33333, 0, 1)
+albedo_color = Color(1.4, 1.30667, 0, 1)
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_iaaej"]
 size = Vector2(100, 100)
 
-[sub_resource type="Environment" id="Environment_ivm5c"]
+[sub_resource type="Environment" id="Environment_mol0i"]
 background_mode = 1
 background_color = Color(0.00784314, 0.00784314, 0.0156863, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.0196078, 0.0196078, 0.0313726, 1)
 glow_enabled = true
-glow_intensity = 1.1
-glow_strength = 1.1
-glow_bloom = 0.25
-glow_blend_mode = 0
+glow_intensity = 0.45
+glow_strength = 0.75
+glow_bloom = 0.05
+glow_blend_mode = 1
+glow_hdr_threshold = 1.05
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4x6g5"]
 resource_name = "grey"
@@ -80,12 +81,12 @@ _surfaces = [{
 blend_shape_mode = 0
 shadow_mesh = SubResource("ArrayMesh_opsji")
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wdy2w"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_er1tp"]
 render_priority = 1
 shading_mode = 0
-albedo_color = Color(2.2, 2.05333, 0, 1)
+albedo_color = Color(1.3, 1.21333, 0, 1)
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_qpxi5"]
+[sub_resource type="ArrayMesh" id="ArrayMesh_d5o0k"]
 _surfaces = [{
 "aabb": AABB(-0.13, -7.83476e-05, -8.48246e-15, 1.26, 0.667573, 0.19),
 "format": 34359738369,
@@ -226,7 +227,7 @@ _surfaces = [{
 blend_shape_mode = 0
 shadow_mesh = SubResource("ArrayMesh_k3ke0")
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_qw5vm"]
+[sub_resource type="ArrayMesh" id="ArrayMesh_7niut"]
 _surfaces = [{
 "aabb": AABB(-0.000707107, -0.000707107, -0.0351171, 0.0358242, 1.25153, 0.0358242),
 "format": 34359738369,
@@ -236,7 +237,7 @@ _surfaces = [{
 "vertex_data": PackedByteArray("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")
 }]
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_vu8fx"]
+[sub_resource type="ArrayMesh" id="ArrayMesh_d62xv"]
 _surfaces = [{
 "aabb": AABB(0.0265759, 0.645655, -0.0361977, 0.17, 0.544345, 0.0352),
 "format": 34359738369,
@@ -337,12 +338,12 @@ _surfaces = [{
 blend_shape_mode = 0
 shadow_mesh = SubResource("ArrayMesh_mkx47")
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jk8jn"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_08t7q"]
 render_priority = 1
 shading_mode = 0
-albedo_color = Color(2.5, 0, 1.16667, 1)
+albedo_color = Color(1.35, 0, 0.63, 1)
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_ywe1s"]
+[sub_resource type="ArrayMesh" id="ArrayMesh_x7gj5"]
 _surfaces = [{
 "aabb": AABB(0, 0, -1, 1, 1.38467, 1),
 "format": 34359738369,
@@ -389,7 +390,7 @@ _surfaces = [{
 blend_shape_mode = 0
 shadow_mesh = SubResource("ArrayMesh_mirra")
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_yq8lo"]
+[sub_resource type="ArrayMesh" id="ArrayMesh_07obl"]
 _surfaces = [{
 "aabb": AABB(0, 0, -0.123, 0.25, 0.131098, 0.123),
 "format": 34359738369,
@@ -436,7 +437,7 @@ _surfaces = [{
 blend_shape_mode = 0
 shadow_mesh = SubResource("ArrayMesh_dx3ro")
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_ivqjf"]
+[sub_resource type="ArrayMesh" id="ArrayMesh_hu4b4"]
 _surfaces = [{
 "aabb": AABB(0, 0, -0.123, 0.25, 0.131098, 0.123),
 "format": 34359738369,
@@ -510,12 +511,12 @@ _surfaces = [{
 blend_shape_mode = 0
 shadow_mesh = SubResource("ArrayMesh_y0vqu")
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ga4cr"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ftsv3"]
 render_priority = 1
 shading_mode = 0
-albedo_color = Color(1.53922, 0, 2.5, 1)
+albedo_color = Color(0.923529, 0, 1.5, 1)
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_l71b8"]
+[sub_resource type="ArrayMesh" id="ArrayMesh_60b2s"]
 _surfaces = [{
 "aabb": AABB(0, 0, -1, 1, 0.699037, 1),
 "format": 34359738369,
@@ -589,12 +590,12 @@ _surfaces = [{
 blend_shape_mode = 0
 shadow_mesh = SubResource("ArrayMesh_v7e7p")
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_s8xib"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ivm5c"]
 render_priority = 1
 shading_mode = 0
-albedo_color = Color(0, 2.2, 0.88, 1)
+albedo_color = Color(0, 1.35, 0.54, 1)
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_hxlur"]
+[sub_resource type="ArrayMesh" id="ArrayMesh_wdy2w"]
 _surfaces = [{
 "aabb": AABB(-0.126147, -8.28253e-05, -0.145374, 0.252294, 1.06931, 0.290748),
 "format": 34359738369,
@@ -667,7 +668,7 @@ _surfaces = [{
 blend_shape_mode = 0
 shadow_mesh = SubResource("ArrayMesh_uqrjq")
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_wt1y0"]
+[sub_resource type="ArrayMesh" id="ArrayMesh_qpxi5"]
 _surfaces = [{
 "aabb": AABB(-0.0240349, 0, -0.0186, 0.0480698, 0.781294, 0.178118),
 "format": 34359738369,
@@ -741,7 +742,7 @@ _surfaces = [{
 blend_shape_mode = 0
 shadow_mesh = SubResource("ArrayMesh_dbywj")
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_7e38v"]
+[sub_resource type="ArrayMesh" id="ArrayMesh_qw5vm"]
 _surfaces = [{
 "aabb": AABB(-0.177875, -8.28253e-05, -0.205105, 0.35575, 1.50628, 0.410209),
 "format": 34359738369,
@@ -842,7 +843,7 @@ _surfaces = [{
 blend_shape_mode = 0
 shadow_mesh = SubResource("ArrayMesh_sxii3")
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_xpoqk"]
+[sub_resource type="ArrayMesh" id="ArrayMesh_vu8fx"]
 _surfaces = [{
 "aabb": AABB(0, 0, -1, 1.04, 0.51, 1.04),
 "format": 34359738369,
@@ -874,7 +875,7 @@ path_local = true
 path_continuous_u = true
 path_u_distance = 1.0
 path_joined = true
-material = SubResource("StandardMaterial3D_ftsv3")
+material = SubResource("StandardMaterial3D_b0sf5")
 
 [node name="InnerEdge" type="CSGPolygon3D" parent="."]
 layers = 3
@@ -890,7 +891,7 @@ path_local = true
 path_continuous_u = true
 path_u_distance = 1.0
 path_joined = true
-material = SubResource("StandardMaterial3D_60b2s")
+material = SubResource("StandardMaterial3D_4suon")
 
 [node name="OuterEdge" type="CSGPolygon3D" parent="."]
 layers = 3
@@ -906,21 +907,21 @@ path_local = true
 path_continuous_u = true
 path_u_distance = 1.0
 path_joined = true
-material = SubResource("StandardMaterial3D_60b2s")
+material = SubResource("StandardMaterial3D_4suon")
 
 [node name="StartLine" type="CSGBox3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0101, 0)
 layers = 3
 size = Vector3(0.4445, 0.0002, 0.012)
-material = SubResource("StandardMaterial3D_60b2s")
+material = SubResource("StandardMaterial3D_4suon")
 
 [node name="Grass" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.01, 0)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("PlaneMesh_iaaej")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
-environment = SubResource("Environment_ivm5c")
+environment = SubResource("Environment_mol0i")
 
 [node name="EnvironmentProps" type="Node3D" parent="."]
 
@@ -928,541 +929,465 @@ environment = SubResource("Environment_ivm5c")
 transform = Transform3D(0.549972, 0, -0.00449451, 0, 0.444, 0, 0.00556752, 0, 0.443977, -0.0713767, 0, -0.300752)
 
 [node name="overhead(Clone)" parent="EnvironmentProps/StartLineGate" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_wddm7")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/StartLineGate/overhead(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_qpxi5")
+mesh = SubResource("ArrayMesh_d5o0k")
 
 [node name="FlagLeft" parent="EnvironmentProps" instance=ExtResource("2_4suon")]
 transform = Transform3D(-0.399999, 0, -0.000760924, 0, 0.4, 0, 0.000760924, 0, -0.399999, -0.372853, 0, -0.627739)
 
 [node name="flagCheckers(Clone)" parent="EnvironmentProps/FlagLeft" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_a4rox")
-skeleton = NodePath("")
 
 [node name="Group" parent="EnvironmentProps/FlagLeft/flagCheckers(Clone)" index="0"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.000395)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_ha773")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/FlagLeft/flagCheckers(Clone)/Group" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_qw5vm")
+mesh = SubResource("ArrayMesh_7niut")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/FlagLeft/flagCheckers(Clone)" index="1"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_vu8fx")
+mesh = SubResource("ArrayMesh_d62xv")
 
 [node name="FlagRight" parent="EnvironmentProps" instance=ExtResource("2_4suon")]
 transform = Transform3D(0.4, 0, 0, 0, 0.4, 0, 0, 0, 0.4, 0.360328, 0, -0.08)
 
 [node name="flagCheckers(Clone)" parent="EnvironmentProps/FlagRight" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_a4rox")
-skeleton = NodePath("")
 
 [node name="Group" parent="EnvironmentProps/FlagRight/flagCheckers(Clone)" index="0"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.000395)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_ha773")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/FlagRight/flagCheckers(Clone)/Group" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_qw5vm")
+mesh = SubResource("ArrayMesh_7niut")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/FlagRight/flagCheckers(Clone)" index="1"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_vu8fx")
+mesh = SubResource("ArrayMesh_d62xv")
 
 [node name="GrandstandLeft" parent="EnvironmentProps" instance=ExtResource("4_er1tp")]
 transform = Transform3D(0, 0, 0.35, 0, 0.35, 0, -0.35, 0, 0, -0.0209933, 0, 0.226465)
 
 [node name="grandStandAwning(Clone)" parent="EnvironmentProps/GrandstandLeft" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_wvbak")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/GrandstandLeft/grandStandAwning(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_jk8jn")
+material_override = SubResource("StandardMaterial3D_08t7q")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_ywe1s")
+mesh = SubResource("ArrayMesh_x7gj5")
 
 [node name="GrandstandLeft2" parent="EnvironmentProps" instance=ExtResource("4_er1tp")]
 transform = Transform3D(0, 0, 0.35, 0, 0.35, 0, -0.35, 0, 0, -0.0209933, 0, 0.566815)
 
 [node name="grandStandAwning(Clone)" parent="EnvironmentProps/GrandstandLeft2" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_wvbak")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/GrandstandLeft2/grandStandAwning(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_jk8jn")
+material_override = SubResource("StandardMaterial3D_08t7q")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_ywe1s")
+mesh = SubResource("ArrayMesh_x7gj5")
 
 [node name="GrandstandLeft3" parent="EnvironmentProps" instance=ExtResource("4_er1tp")]
 transform = Transform3D(0, 0, 0.35, 0, 0.35, 0, -0.35, 0, 0, -0.0133823, 0, -0.100205)
 
 [node name="grandStandAwning(Clone)" parent="EnvironmentProps/GrandstandLeft3" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_wvbak")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/GrandstandLeft3/grandStandAwning(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_jk8jn")
+material_override = SubResource("StandardMaterial3D_08t7q")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_ywe1s")
+mesh = SubResource("ArrayMesh_x7gj5")
 
 [node name="GrandstandRight" parent="EnvironmentProps" instance=ExtResource("4_er1tp")]
 transform = Transform3D(0, 0, -0.35, 0, 0.35, 0, 0.35, 0, 0, 1.05043, 0, 0.140059)
 
 [node name="grandStandAwning(Clone)" parent="EnvironmentProps/GrandstandRight" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_wvbak")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/GrandstandRight/grandStandAwning(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_jk8jn")
+material_override = SubResource("StandardMaterial3D_08t7q")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_ywe1s")
+mesh = SubResource("ArrayMesh_x7gj5")
 
 [node name="GrandstandRight2" parent="EnvironmentProps" instance=ExtResource("4_er1tp")]
 transform = Transform3D(0, 0, -0.35, 0, 0.35, 0, 0.35, 0, 0, 1.05043, 0, 0.482685)
 
 [node name="grandStandAwning(Clone)" parent="EnvironmentProps/GrandstandRight2" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_wvbak")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/GrandstandRight2/grandStandAwning(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_jk8jn")
+material_override = SubResource("StandardMaterial3D_08t7q")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_ywe1s")
+mesh = SubResource("ArrayMesh_x7gj5")
 
 [node name="GrandstandRight3" parent="EnvironmentProps" instance=ExtResource("4_er1tp")]
 transform = Transform3D(0, 0, -0.35, 0, 0.35, 0, 0.35, 0, 0, 1.05043, 0, -0.1884)
 
 [node name="grandStandAwning(Clone)" parent="EnvironmentProps/GrandstandRight3" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_wvbak")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/GrandstandRight3/grandStandAwning(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_jk8jn")
+material_override = SubResource("StandardMaterial3D_08t7q")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_ywe1s")
+mesh = SubResource("ArrayMesh_x7gj5")
 
 [node name="BarrierTop1" parent="EnvironmentProps" instance=ExtResource("5_d5o0k")]
 transform = Transform3D(0.077646, 0, 0.289778, 0, 0.3, 0, -0.289778, 0, 0.077646, 0.00242427, 0, -0.629067)
 
 [node name="barrierRed(Clone)" parent="EnvironmentProps/BarrierTop1" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_f3dcv")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/BarrierTop1/barrierRed(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_yq8lo")
+mesh = SubResource("ArrayMesh_07obl")
 
 [node name="BarrierTop2" parent="EnvironmentProps" instance=ExtResource("6_7niut")]
 transform = Transform3D(0.192836, 0, 0.229813, 0, 0.3, 0, -0.229813, 0, 0.192836, 0.0927401, 0, -0.838416)
 
 [node name="barrierWhite(Clone)" parent="EnvironmentProps/BarrierTop2" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_yk13d")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/BarrierTop2/barrierWhite(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_ivqjf")
+mesh = SubResource("ArrayMesh_hu4b4")
 
 [node name="BarrierTop3" parent="EnvironmentProps" instance=ExtResource("5_d5o0k")]
 transform = Transform3D(0.271892, 0, 0.126785, 0, 0.3, 0, -0.126785, 0, 0.271892, 0.271548, 0, -0.988756)
 
 [node name="barrierRed(Clone)" parent="EnvironmentProps/BarrierTop3" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_f3dcv")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/BarrierTop3/barrierRed(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_yq8lo")
+mesh = SubResource("ArrayMesh_07obl")
 
 [node name="BarrierTop4" parent="EnvironmentProps" instance=ExtResource("6_7niut")]
 transform = Transform3D(0.3, 0, 0, 0, 0.3, 0, 0, 0, 0.3, 0.50165, 0, -1.01134)
 
 [node name="barrierWhite(Clone)" parent="EnvironmentProps/BarrierTop4" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_yk13d")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/BarrierTop4/barrierWhite(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_ivqjf")
+mesh = SubResource("ArrayMesh_hu4b4")
 
 [node name="BarrierTop5" parent="EnvironmentProps" instance=ExtResource("5_d5o0k")]
 transform = Transform3D(0.271892, 0, -0.126785, 0, 0.3, 0, 0.126785, 0, 0.271892, 0.728293, 0, -0.981338)
 
 [node name="barrierRed(Clone)" parent="EnvironmentProps/BarrierTop5" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_f3dcv")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/BarrierTop5/barrierRed(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_yq8lo")
+mesh = SubResource("ArrayMesh_07obl")
 
 [node name="BarrierTop6" parent="EnvironmentProps" instance=ExtResource("6_7niut")]
 transform = Transform3D(0.192836, 0, -0.229813, 0, 0.3, 0, 0.229813, 0, 0.192836, 0.915564, 0, -0.842615)
 
 [node name="barrierWhite(Clone)" parent="EnvironmentProps/BarrierTop6" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_yk13d")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/BarrierTop6/barrierWhite(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_ivqjf")
+mesh = SubResource("ArrayMesh_hu4b4")
 
 [node name="BarrierTop7" parent="EnvironmentProps" instance=ExtResource("5_d5o0k")]
 transform = Transform3D(0.077646, 0, -0.289778, 0, 0.3, 0, 0.289778, 0, 0.077646, 1.01966, 0, -0.634099)
 
 [node name="barrierRed(Clone)" parent="EnvironmentProps/BarrierTop7" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_f3dcv")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/BarrierTop7/barrierRed(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_yq8lo")
+mesh = SubResource("ArrayMesh_07obl")
 
 [node name="BarrierBot1" parent="EnvironmentProps" instance=ExtResource("5_d5o0k")]
 transform = Transform3D(0.077646, 0, -0.289778, 0, 0.3, 0, 0.289778, 0, 0.077646, -0.384278, 0, 0.732684)
 
 [node name="barrierRed(Clone)" parent="EnvironmentProps/BarrierBot1" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_f3dcv")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/BarrierBot1/barrierRed(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_yq8lo")
+mesh = SubResource("ArrayMesh_07obl")
 
 [node name="BarrierBot2" parent="EnvironmentProps" instance=ExtResource("6_7niut")]
 transform = Transform3D(0.192836, 0, -0.229813, 0, 0.3, 0, 0.229813, 0, 0.192836, -0.191894, 0, 1.07725)
 
 [node name="barrierWhite(Clone)" parent="EnvironmentProps/BarrierBot2" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_yk13d")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/BarrierBot2/barrierWhite(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_ivqjf")
+mesh = SubResource("ArrayMesh_hu4b4")
 
 [node name="BarrierBot3" parent="EnvironmentProps" instance=ExtResource("5_d5o0k")]
 transform = Transform3D(0.271892, 0, -0.126785, 0, 0.3, 0, 0.126785, 0, 0.271892, 0.116927, 0, 1.32034)
 
 [node name="barrierRed(Clone)" parent="EnvironmentProps/BarrierBot3" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_f3dcv")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/BarrierBot3/barrierRed(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_yq8lo")
+mesh = SubResource("ArrayMesh_07obl")
 
 [node name="BarrierBot4" parent="EnvironmentProps" instance=ExtResource("6_7niut")]
 transform = Transform3D(0.3, 0, 0, 0, 0.3, 0, 0, 0, 0.3, 0.50165, 0, 1.40088)
 
 [node name="barrierWhite(Clone)" parent="EnvironmentProps/BarrierBot4" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_yk13d")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/BarrierBot4/barrierWhite(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_ivqjf")
+mesh = SubResource("ArrayMesh_hu4b4")
 
 [node name="BarrierBot5" parent="EnvironmentProps" instance=ExtResource("5_d5o0k")]
 transform = Transform3D(0.271892, 0, 0.126785, 0, 0.3, 0, -0.126785, 0, 0.271892, 0.889405, 0, 1.32684)
 
 [node name="barrierRed(Clone)" parent="EnvironmentProps/BarrierBot5" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_f3dcv")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/BarrierBot5/barrierRed(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_yq8lo")
+mesh = SubResource("ArrayMesh_07obl")
 
 [node name="BarrierBot6" parent="EnvironmentProps" instance=ExtResource("6_7niut")]
 transform = Transform3D(0.192836, 0, 0.229813, 0, 0.3, 0, -0.229813, 0, 0.192836, 1.18849, 0, 1.07163)
 
 [node name="barrierWhite(Clone)" parent="EnvironmentProps/BarrierBot6" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_yk13d")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/BarrierBot6/barrierWhite(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_ivqjf")
+mesh = SubResource("ArrayMesh_hu4b4")
 
 [node name="BarrierBot7" parent="EnvironmentProps" instance=ExtResource("5_d5o0k")]
 transform = Transform3D(0.077646, 0, 0.289778, 0, 0.3, 0, -0.289778, 0, 0.077646, 1.38248, 0, 0.731318)
 
 [node name="barrierRed(Clone)" parent="EnvironmentProps/BarrierBot7" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_f3dcv")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/BarrierBot7/barrierRed(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_yq8lo")
+mesh = SubResource("ArrayMesh_07obl")
 
 [node name="InfieldTent" parent="EnvironmentProps" instance=ExtResource("7_d62xv")]
 transform = Transform3D(0.25, 0, 0, 0, 0.25, 0, 0, 0, 0.25, 0.5, 0, 0)
 
 [node name="tent(Clone)" parent="EnvironmentProps/InfieldTent" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_qpaks")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/InfieldTent/tent(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_ga4cr")
+material_override = SubResource("StandardMaterial3D_ftsv3")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_l71b8")
+mesh = SubResource("ArrayMesh_60b2s")
 
 [node name="InfieldTreeNorth" parent="EnvironmentProps" instance=ExtResource("8_08t7q")]
 transform = Transform3D(0.3, 0, 0, 0, 0.3, 0, 0, 0, 0.3, 0.5, 0, -0.35)
 
 [node name="treeSmall(Clone)" parent="EnvironmentProps/InfieldTreeNorth" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_hhjah")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/InfieldTreeNorth/treeSmall(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_s8xib")
+material_override = SubResource("StandardMaterial3D_ivm5c")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_hxlur")
+mesh = SubResource("ArrayMesh_wdy2w")
 
 [node name="InfieldTreeSouth" parent="EnvironmentProps" instance=ExtResource("8_08t7q")]
 transform = Transform3D(0.3, 0, 0, 0, 0.3, 0, 0, 0, 0.3, 0.5, 0, 0.35)
 
 [node name="treeSmall(Clone)" parent="EnvironmentProps/InfieldTreeSouth" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_hhjah")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/InfieldTreeSouth/treeSmall(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_s8xib")
+material_override = SubResource("StandardMaterial3D_ivm5c")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_hxlur")
+mesh = SubResource("ArrayMesh_wdy2w")
 
 [node name="LampLeft" parent="EnvironmentProps" instance=ExtResource("9_x7gj5")]
 transform = Transform3D(0, 0, 0.35, 0, 0.35, 0, -0.35, 0, 0, -0.3, 0, -0.4)
 
 [node name="lightPostModern(Clone)" parent="EnvironmentProps/LampLeft" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_v3cut")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/LampLeft/lightPostModern(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_wt1y0")
+mesh = SubResource("ArrayMesh_qpxi5")
 
 [node name="LampRight" parent="EnvironmentProps" instance=ExtResource("9_x7gj5")]
 transform = Transform3D(0, 0, -0.35, 0, 0.35, 0, 0.35, 0, 0, 1.3, 0, -0.4)
 
 [node name="lightPostModern(Clone)" parent="EnvironmentProps/LampRight" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_v3cut")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/LampRight/lightPostModern(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_wdy2w")
+material_override = SubResource("StandardMaterial3D_er1tp")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_wt1y0")
+mesh = SubResource("ArrayMesh_qpxi5")
 
 [node name="TreeOuterL1" parent="EnvironmentProps" instance=ExtResource("10_07obl")]
 transform = Transform3D(0.4, 0, 0, 0, 0.4, 0, 0, 0, 0.4, -0.463228, 0, -1.04351)
 
 [node name="treeLarge(Clone)" parent="EnvironmentProps/TreeOuterL1" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_8ehnm")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/TreeOuterL1/treeLarge(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_s8xib")
+material_override = SubResource("StandardMaterial3D_ivm5c")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_7e38v")
+mesh = SubResource("ArrayMesh_qw5vm")
 
 [node name="TreeOuterL2" parent="EnvironmentProps" instance=ExtResource("8_08t7q")]
 transform = Transform3D(0.4, 0, 0, 0, 0.4, 0, 0, 0, 0.4, -0.555878, 0, -0.713795)
 
 [node name="treeSmall(Clone)" parent="EnvironmentProps/TreeOuterL2" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_hhjah")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/TreeOuterL2/treeSmall(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_s8xib")
+material_override = SubResource("StandardMaterial3D_ivm5c")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_hxlur")
+mesh = SubResource("ArrayMesh_wdy2w")
 
 [node name="TreeOuterL3" parent="EnvironmentProps" instance=ExtResource("8_08t7q")]
 transform = Transform3D(0.4, 0, 0, 0, 0.4, 0, 0, 0, 0.4, -0.317892, 0, 1.40673)
 
 [node name="treeSmall(Clone)" parent="EnvironmentProps/TreeOuterL3" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_hhjah")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/TreeOuterL3/treeSmall(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_s8xib")
+material_override = SubResource("StandardMaterial3D_ivm5c")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_hxlur")
+mesh = SubResource("ArrayMesh_wdy2w")
 
 [node name="TreeOuterL4" parent="EnvironmentProps" instance=ExtResource("10_07obl")]
 transform = Transform3D(0.4, 0, 0, 0, 0.4, 0, 0, 0, 0.4, -0.205541, 0, 1.17811)
 
 [node name="treeLarge(Clone)" parent="EnvironmentProps/TreeOuterL4" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_8ehnm")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/TreeOuterL4/treeLarge(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_s8xib")
+material_override = SubResource("StandardMaterial3D_ivm5c")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_7e38v")
+mesh = SubResource("ArrayMesh_qw5vm")
 
 [node name="TreeOuterR1" parent="EnvironmentProps" instance=ExtResource("10_07obl")]
 transform = Transform3D(0.4, 0, 0, 0, 0.4, 0, 0, 0, 0.4, 1.7, 0, -0.65)
 
 [node name="treeLarge(Clone)" parent="EnvironmentProps/TreeOuterR1" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_8ehnm")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/TreeOuterR1/treeLarge(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_s8xib")
+material_override = SubResource("StandardMaterial3D_ivm5c")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_7e38v")
+mesh = SubResource("ArrayMesh_qw5vm")
 
 [node name="TreeOuterR2" parent="EnvironmentProps" instance=ExtResource("8_08t7q")]
 transform = Transform3D(0.4, 0, 0, 0, 0.4, 0, 0, 0, 0.4, 1.65, 0, -0.25)
 
 [node name="treeSmall(Clone)" parent="EnvironmentProps/TreeOuterR2" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_hhjah")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/TreeOuterR2/treeSmall(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_s8xib")
+material_override = SubResource("StandardMaterial3D_ivm5c")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_hxlur")
+mesh = SubResource("ArrayMesh_wdy2w")
 
 [node name="TreeOuterR3" parent="EnvironmentProps" instance=ExtResource("8_08t7q")]
 transform = Transform3D(0.4, 0, 0, 0, 0.4, 0, 0, 0, 0.4, 1.75, 0, 0.7)
 
 [node name="treeSmall(Clone)" parent="EnvironmentProps/TreeOuterR3" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_hhjah")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/TreeOuterR3/treeSmall(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_s8xib")
+material_override = SubResource("StandardMaterial3D_ivm5c")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_hxlur")
+mesh = SubResource("ArrayMesh_wdy2w")
 
 [node name="TreeOuterR4" parent="EnvironmentProps" instance=ExtResource("10_07obl")]
 transform = Transform3D(0.4, 0, 0, 0, 0.4, 0, 0, 0, 0.4, 1.65, 0, 1.05)
 
 [node name="treeLarge(Clone)" parent="EnvironmentProps/TreeOuterR4" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_8ehnm")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/TreeOuterR4/treeLarge(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_s8xib")
+material_override = SubResource("StandardMaterial3D_ivm5c")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_7e38v")
+mesh = SubResource("ArrayMesh_qw5vm")
 
 [node name="pitsOfficeCorner" parent="EnvironmentProps" instance=ExtResource("11_hu4b4")]
 transform = Transform3D(1.04644, 0, 0, 0, 0.447756, 0, 0, 0, 0.57668, 0.220761, 0, 2.28897)
 
 [node name="pitsOfficeCorner(Clone)" parent="EnvironmentProps/pitsOfficeCorner" index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, -0.01, -0.65)
-material_override = SubResource("StandardMaterial3D_ftsv3")
+material_override = SubResource("StandardMaterial3D_b0sf5")
 mesh = SubResource("ArrayMesh_wnu5f")
-skeleton = NodePath("")
 
 [node name="NeonEdges" type="MeshInstance3D" parent="EnvironmentProps/pitsOfficeCorner/pitsOfficeCorner(Clone)" index="0"]
-material_override = SubResource("StandardMaterial3D_ga4cr")
+material_override = SubResource("StandardMaterial3D_ftsv3")
 cast_shadow = 0
-mesh = SubResource("ArrayMesh_xpoqk")
+mesh = SubResource("ArrayMesh_vu8fx")
 
 [editable path="EnvironmentProps/StartLineGate"]
 [editable path="EnvironmentProps/FlagLeft"]
