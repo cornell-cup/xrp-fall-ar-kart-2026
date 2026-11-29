@@ -30,7 +30,7 @@ func _run() -> void:
 		return
 
 	var black_mat := _make_black_material()
-	var track_yellow_mat := _make_neon_material(COLOR_YELLOW, 2.5, 0)
+	var track_yellow_mat := _make_neon_material(COLOR_YELLOW, 1.4, 0)
 
 	_apply_track_materials(root, black_mat, track_yellow_mat)
 	_configure_world_environment(root)
@@ -105,10 +105,11 @@ func _configure_world_environment(root: Node) -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = AMBIENT_COLOR
 	env.glow_enabled = true
-	env.glow_intensity = 1.1
-	env.glow_strength = 1.1
-	env.glow_bloom = 0.25
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.glow_intensity = 0.45
+	env.glow_strength = 0.75
+	env.glow_bloom = 0.05
+	env.glow_hdr_threshold = 1.05
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	we.environment = env
 
 
@@ -123,10 +124,10 @@ func _process_environment_props(root: Node, black_mat: StandardMaterial3D) -> vo
 			root.set_editable_instance(child, true)
 
 	var neon_materials := {
-		"magenta": _make_neon_material(COLOR_MAGENTA, 2.5, 1),
-		"purple": _make_neon_material(COLOR_PURPLE, 2.5, 1),
-		"yellow": _make_neon_material(COLOR_YELLOW, 2.2, 1),
-		"green": _make_neon_material(COLOR_GREEN, 2.2, 1),
+		"magenta": _make_neon_material(COLOR_MAGENTA, 1.35, 1),
+		"purple": _make_neon_material(COLOR_PURPLE, 1.5, 1),
+		"yellow": _make_neon_material(COLOR_YELLOW, 1.3, 1),
+		"green": _make_neon_material(COLOR_GREEN, 1.35, 1),
 	}
 	var edge_mesh_cache: Dictionary = {}
 
