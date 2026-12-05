@@ -4,7 +4,7 @@ This repo contains the code for AR Kart Racing: the interactive racing game inte
 
 ### Start: September 9, 2025
 
-### People
+# People
 ## Cornell Cup Robotics
 - Rishi Yennu
 - Lalo Esparza
@@ -20,22 +20,22 @@ This repo contains the code for AR Kart Racing: the interactive racing game inte
 - Engine: Godot
 - Languages: C#, GDScript, Python
 
-### How to Set Up Godot 
+# How to Set Up Godot 
 
-# Python Environment(if you don't already have one):
+## Python Environment(if you don't already have one):
 ```bash
 conda create -n ar-kart python=3.11 -y
 conda activate ar-kart
 ```
 
-# Install Packages
+## Install Packages
 ```bash
 pip install numpy opencv-python-headless pupil-apriltags pyinstaller pygame pyusb libusb-package
 python -c "import cv2, numpy, pupil_apriltags, PyInstaller, usb, libusb_package; print('OK')"
 ```
 `pyusb` and `libusb-package` are for the Thrustmaster TMX wheel: macOS has no driver for it, so the game runs `Scripts/wheel_bridge.py` to read it over USB.
 
-# generate and move script
+## generate and move script
 
 macOS / Linux:
 ```bash
