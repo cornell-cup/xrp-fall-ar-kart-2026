@@ -1,0 +1,260 @@
+[gd_scene load_steps=19 format=3 uid="uid://c1oclo8fq5jdx"]
+
+[ext_resource type="Script" uid="uid://b6do3mpm07dxv" path="res://Scripts/track_builder.gd" id="1_kibtk"]
+[ext_resource type="PackedScene" uid="uid://cbhuwjvyk2t2t" path="res://Scenes/Prefabs/player.tscn" id="2_vcam1"]
+[ext_resource type="PackedScene" uid="uid://drsnmi4pkc6t5" path="res://Scenes/Prefabs/hud.tscn" id="3_g0xv6"]
+[ext_resource type="Script" uid="uid://bt3tde2617biy" path="res://Scripts/minimap_2d.gd" id="4_j1o6y"]
+[ext_resource type="PackedScene" uid="uid://bmmm75w5rh0tn" path="res://Scenes/Prefabs/track_builder_popup.tscn" id="6_gkmwn"]
+[ext_resource type="Theme" uid="uid://dtpq031k23ppy" path="res://Assets/ar_kart_ui/godot/ar_kart_theme.tres" id="8_theme"]
+[ext_resource type="FontVariation" uid="uid://d37faedn21306" path="res://UI/rubik_black.tres" id="9_black"]
+[ext_resource type="Script" uid="uid://op70qnfkwf5d" path="res://Scripts/hover_button.gd" id="10_hover"]
+[ext_resource type="FontFile" uid="uid://dkrwwpti7xy33" path="res://Assets/ar_kart_ui/fonts/Rubik.ttf" id="11_rubik"]
+[ext_resource type="Texture2D" uid="uid://grfok3h6kgxt" path="res://Assets/ar_kart_ui/icons/icon_restart_white@2x.png" id="12_restart"]
+[ext_resource type="PackedScene" uid="uid://dy71877wepnut" path="res://Scenes/Prefabs/track_finished_popup.tscn" id="13_finished"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
+size = Vector3(1000, 1, 1000)
+
+[sub_resource type="Shader" id="Shader_checker"]
+code = "shader_type spatial;
+
+// White and grey checkerboard, fixed to the world so it doesn't move with the mesh.
+// square_size is in world units (50 = 1 m, so 25 = 50 cm, the same as the minimap grid_spacing)
+uniform vec4 color_a : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform vec4 color_b : source_color = vec4(0.55, 0.65, 0.85, 1.0);
+uniform float square_size = 25.0;
+
+varying vec3 world_pos;
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	// box-filtered checker: blends to the average colour far away instead of shimmering
+	vec2 p = world_pos.xz / square_size;
+	vec2 w = fwidth(p) + 0.0001;
+	vec2 i = 2.0 * (abs(fract((p - 0.5 * w) * 0.5) - 0.5) - abs(fract((p + 0.5 * w) * 0.5) - 0.5)) / w;
+	float k = 0.5 - 0.5 * i.x * i.y;
+	ALBEDO = mix(color_a.rgb, color_b.rgb, k);
+	ROUGHNESS = 0.9;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ground"]
+render_priority = 0
+shader = SubResource("Shader_checker")
+shader_parameter/color_a = Color(1, 1, 1, 1)
+shader_parameter/color_b = Color(0.55, 0.65, 0.85, 1)
+shader_parameter/square_size = 25.0
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
+material = SubResource("ShaderMaterial_ground")
+size = Vector2(1000, 1000)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_prompt"]
+content_margin_left = 44.0
+content_margin_top = 18.0
+content_margin_right = 44.0
+content_margin_bottom = 22.0
+bg_color = Color(0.086, 0.11, 0.157, 0.92)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 36
+corner_radius_top_right = 36
+corner_radius_bottom_right = 36
+corner_radius_bottom_left = 36
+corner_detail = 16
+
+[sub_resource type="FontVariation" id="FontVariation_semibold"]
+base_font = ExtResource("11_rubik")
+variation_opentype = {
+2003265652: 600
+}
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_caption"]
+content_margin_left = 18.0
+content_margin_top = 8.0
+content_margin_right = 18.0
+content_margin_bottom = 10.0
+bg_color = Color(0.086, 0.11, 0.157, 0.85)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+
+[node name="TrackBuilder" type="Node"]
+script = ExtResource("1_kibtk")
+
+[node name="CarManager" type="Node" parent="."]
+
+[node name="Player" parent="CarManager" instance=ExtResource("2_vcam1")]
+
+[node name="Ground" type="StaticBody3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("BoxShape3D_ground")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Ground"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+layers = 3
+mesh = SubResource("PlaneMesh_ground")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.35981, 0.0243341, 0.932709, -0.667748, -0.691474, 0.275637, 0.65165, -0.721991, -0.23255, 0, 18, 0)
+layers = 3
+shadow_enabled = true
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="HUD" parent="CanvasLayer" instance=ExtResource("3_g0xv6")]
+free_play = true
+show_timer = false
+
+[node name="BuildButton" type="Button" parent="CanvasLayer" groups=["race_sfx"]]
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -480.0
+offset_top = 40.0
+offset_right = 480.0
+offset_bottom = 200.0
+grow_horizontal = 2
+mouse_default_cursor_shape = 2
+theme = ExtResource("8_theme")
+theme_type_variation = &"WhiteButton"
+theme_override_fonts/font = ExtResource("9_black")
+theme_override_font_sizes/font_size = 84
+text = "START BUILDING!"
+script = ExtResource("10_hover")
+hover_sound = true
+
+[node name="TracePrompt" type="PanelContainer" parent="CanvasLayer"]
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -380.0
+offset_top = 40.0
+offset_right = 380.0
+offset_bottom = 190.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_prompt")
+
+[node name="Column" type="VBoxContainer" parent="CanvasLayer/TracePrompt"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="CanvasLayer/TracePrompt/Column"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("9_black")
+theme_override_font_sizes/font_size = 60
+text = "TRACE YOUR TRACK"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="CanvasLayer/TracePrompt/Column"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.765, 0.8, 0.855, 1)
+theme_override_fonts/font = SubResource("FontVariation_semibold")
+theme_override_font_sizes/font_size = 28
+text = "Drive the path you want, then come back into the checkered circle to finish"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="RestartGroup" type="VBoxContainer" parent="CanvasLayer"]
+visible = false
+offset_left = 40.0
+offset_top = 40.0
+offset_right = 500.0
+offset_bottom = 200.0
+theme = ExtResource("8_theme")
+theme_override_constants/separation = 10
+
+[node name="RestartButton" type="Button" parent="CanvasLayer/RestartGroup" groups=["race_sfx"]]
+custom_minimum_size = Vector2(0, 96)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_type_variation = &"BlueButton"
+theme_override_constants/icon_max_width = 44
+theme_override_fonts/font = ExtResource("9_black")
+theme_override_font_sizes/font_size = 40
+text = "RESTART TRACK"
+icon = ExtResource("12_restart")
+script = ExtResource("10_hover")
+hover_sound = true
+
+[node name="Caption" type="Label" parent="CanvasLayer/RestartGroup"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = SubResource("FontVariation_semibold")
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxFlat_caption")
+text = "Start over with a new checkered circle where your kart is now"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ClearGroup" type="VBoxContainer" parent="CanvasLayer"]
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -500.0
+offset_top = 40.0
+offset_right = -40.0
+offset_bottom = 200.0
+grow_horizontal = 0
+theme = ExtResource("8_theme")
+theme_override_constants/separation = 10
+
+[node name="ClearButton" type="Button" parent="CanvasLayer/ClearGroup" groups=["back_sfx"]]
+custom_minimum_size = Vector2(0, 96)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("9_black")
+theme_override_font_sizes/font_size = 32
+text = "CLEAR CURRENT TRACK"
+script = ExtResource("10_hover")
+hover_sound = true
+
+[node name="Caption" type="Label" parent="CanvasLayer/ClearGroup"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = SubResource("FontVariation_semibold")
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxFlat_caption")
+text = "Erase the path you've driven so far. The checkered circle stays put"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="MinimapSystem" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="Minimap" type="Control" parent="MinimapSystem"]
+layout_mode = 3
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 52.0
+offset_top = -546.0
+offset_right = 532.0
+offset_bottom = -60.0
+grow_vertical = 0
+mouse_filter = 2
+script = ExtResource("4_j1o6y")
+free_area = 800.0
+grid_spacing = 25.0
+show_start_marker = false
+
+[node name="PopupLayer" type="CanvasLayer" parent="."]
+layer = 3
+
+[node name="TrackBuilderPopup" parent="PopupLayer" instance=ExtResource("6_gkmwn")]
+
+[node name="TrackFinishedPopup" parent="PopupLayer" instance=ExtResource("13_finished")]

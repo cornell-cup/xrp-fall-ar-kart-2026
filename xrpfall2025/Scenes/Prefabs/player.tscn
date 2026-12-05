@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" path="res://Assets/3dmodels/kart.glb" id="2_pv3ct"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_onrkg"]
-size = Vector3(5.715, 3.16874, 11.43)
+size = Vector3(8.27, 3.85, 9.49)
 
 [node name="Player" type="Node" node_paths=PackedStringArray("csgBox3D", "charbody3d", "carMesh")]
 script = ExtResource("1_4flbx")
@@ -20,14 +20,15 @@ collision_layer = 16
 [node name="Pivot" type="Node3D" parent="Node3D/Player"]
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Node3D/Player"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.341, 0)
 shape = SubResource("BoxShape3D_onrkg")
 
 [node name="CSGBox3D" type="CSGBox3D" parent="Node3D/Player/CollisionShape3D"]
 visible = false
-size = Vector3(5.715, 3.16874, 11.43)
+size = Vector3(8.27, 3.85, 9.49)
 
 [node name="Kart" parent="Node3D/Player/CollisionShape3D" instance=ExtResource("2_pv3ct")]
-transform = Transform3D(-2.6, 0, -2.27299e-07, 0, 2.6, 0, 2.27299e-07, 0, -2.6, 0, -1.532, -0.585)
+transform = Transform3D(-2.6, 0, -2.27299e-07, 0, 2.6, 0, 2.27299e-07, 0, -2.6, 0, -1.873, -0.585)
 
 [node name="fpsCamera" type="Camera3D" parent="Node3D/Player/CollisionShape3D/Kart"]
 transform = Transform3D(-1.37269, -8.99092e-08, 2.22533e-07, 0, 1.27274, 0.514221, -2.4001e-07, 0.514221, -1.27274, -2.20991e-07, 1.38227, 0.945066)

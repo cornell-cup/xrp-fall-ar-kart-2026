@@ -186,12 +186,12 @@ var _ar_attach_timer: float = 0.0
 
 # Real camera intrinsics in pixels, at the resolution they were calibrated at.
 # Must match Camera_params in laptop_fusion.py
-const CAM_FX: float = 558.546
-const CAM_FY: float = 561.275
-const CAM_CX: float = 368.271
-const CAM_CY: float = 264.430
-const CAM_CALIB_W: float = 640.0
-const CAM_CALIB_H: float = 480.0
+const CAM_FX: float = 550.211
+const CAM_FY: float = 548.004
+const CAM_CX: float = 635.814
+const CAM_CY: float = 359.188
+const CAM_CALIB_W: float = 1280.0
+const CAM_CALIB_H: float = 720.0
 # The Pi camera's picture comes out upside down (the picture-in-picture preview
 # flips it both ways too), so the AR backdrop rotates the feed 180°
 const CAM_UPSIDE_DOWN: bool = true
@@ -698,18 +698,51 @@ func _hide_own_kart(cam: Camera3D) -> void:
 	show_kart_nose(cam)
 
 
-# The front of the kart along the bottom of the kart camera's view, like looking
-# over the hood, in both regular and AR mode. It's a copy of the kart model with
-# only the chassis and front wheels showing, riding on the camera, whose wheels
-# steer with the real ones
+# The player's own kart in the kart camera's view. It's a copy of the kart model
+# riding on the camera, whose front wheels steer with the real ones. In regular
+# mode it's just the front, like looking over the hood. In AR it's seen from the
+# driver's seat (hood and front wheels, at its real shape)
 const KART_NOSE_MODEL: String = "res://Assets/3dmodels/kart.glb"
 const KART_NOSE_PARTS: Array[String] = ["Chassis", "AxleStubs", "FrontWheel_L", "FrontWheel_R"]
+# (AR draws its own axles, ArAxle_L / _R, as the model's stubs can't reach the spread wheels)
+const KART_NOSE_PARTS_AR: Array[String] = ["Chassis", "ArAxle_L", "ArAxle_R", "FrontWheel_L", "FrontWheel_R"]
 # Where the eye sits in the kart model (it faces +X with Y up). Further back or
 # higher shows less of the kart. The regular kart camera sees a much wider view
 # than the AR one (which matches the real camera), so each has its own
 const KART_NOSE_EYE: Vector3 = Vector3(-1.9, 1.95, 0.0)
-const KART_NOSE_EYE_AR: Vector3 = Vector3(-3.6, 1.8, 0.0)
+const KART_NOSE_EYE_AR: Vector3 = Vector3(-1.0, 2.3, 0.0)
+# How tall the nose's body is drawn compared with the real model, to make the
+# hood look flatter (regular mode only). The wheels keep their size
+const KART_NOSE_HOOD_HEIGHT: float = 0.6
+# How far the AR view tilts the kart down from the camera's straight-ahead, in
+# degrees. Negative tilts it up, bringing it up from the bottom of the real
+# camera's narrower view
+const KART_NOSE_TILT_AR_DEG: float = -4.0
+# How much further apart the front wheels are in AR than on the model (1 = as
+# modelled), so they cover the real kart's wheels in the camera's bottom corners.
+# Each gets an axle from inside the hood out to its hub
+const KART_NOSE_WHEEL_SPREAD_AR: float = 1.45
+# The AR axles: their thickness, and how far from the kart's middle they start
+# (inside the hood), like the model's front axle stubs
+const KART_NOSE_AXLE_RADIUS_AR: float = 0.06
+const KART_NOSE_AXLE_INNER_AR: float = 0.5
+# How much wider the front wheels are drawn in AR (1 = as modelled). They widen
+# inwards, keeping their outside edge, so less of the axle shows
+const KART_NOSE_WHEEL_WIDTH_AR: float = 1.1
+# How much bigger the front wheels' radius is in AR (1 = as modelled). They grow
+# from the hub and are raised to keep sitting on the ground
+const KART_NOSE_WHEEL_SIZE_AR: float = 1.7
+# How much wider the hood is drawn in AR (1 = as modelled)
+const KART_NOSE_HOOD_WIDTH_AR: float = 1.15
 var _kart_nose: Node3D = null
+# Where the copy's front wheels sit on the model, before any spreading
+var _kart_nose_wheel_base: Dictionary = {}
+# The AR axle drawn for each front wheel's pivot
+var _kart_nose_ar_axles: Dictionary = {}
+# Which mode's parts the copy is showing (null until first set)
+var _kart_nose_ar_shown = null
+var _kart_nose_chassis_full: Transform3D
+var _kart_nose_chassis_flat: Transform3D
 # The copy's front wheels, each paired with the real kart's, so they steer together
 var _kart_nose_wheels: Array = []
 
@@ -734,8 +767,32 @@ func show_kart_nose(cam: Camera3D) -> void:
 		node.visible = node.name in KART_NOSE_PARTS
 		node.layers = 1
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# the same paint as the player's kart (its colour from the race setup)
+		# (Player.cs renames the wheel meshes "...Mesh" when it puts them on pivots)
+		var real_mesh = own_model.find_child(node.name + "Mesh", true, false) as MeshInstance3D
+		if real_mesh == null:
+			real_mesh = own_model.find_child(node.name, true, false) as MeshInstance3D
+		if node is MeshInstance3D and real_mesh != null and node.mesh != null:
+			for i in node.mesh.get_surface_count():
+				var paint = real_mesh.get_surface_override_material(i)
+				if paint != null:
+					node.set_surface_override_material(i, paint)
+	# squash the body down towards its bottom, so it stays sitting on the axles
+	var chassis = _kart_nose.find_child("Chassis", true, false) as MeshInstance3D
+	if chassis != null:
+		var bottom = chassis.get_aabb().position.y
+		_kart_nose_chassis_full = chassis.transform
+		_kart_nose_chassis_flat = chassis.transform * Transform3D(Basis.from_scale(Vector3(1, KART_NOSE_HOOD_HEIGHT, 1)),
+			Vector3(0, bottom * (1 - KART_NOSE_HOOD_HEIGHT), 0))
+	_kart_nose_ar_shown = null
+	_kart_nose_wheel_base.clear()
+	_kart_nose_ar_axles.clear()
+	var stubs = _kart_nose.find_child("AxleStubs", true, false) as MeshInstance3D
 	for wheel in ["FrontWheel_L", "FrontWheel_R"]:
 		var copy = _pivot_nose_wheel(wheel)
+		if copy != null:
+			_kart_nose_wheel_base[copy] = copy.position
+			_kart_nose_ar_axles[copy] = _make_ar_axle(copy, stubs, wheel.replace("FrontWheel", "ArAxle"))
 		var real = own_model.find_child(wheel, true, false)
 		if copy != null and real != null:
 			_kart_nose_wheels.append([copy, real])
@@ -766,6 +823,25 @@ func _pivot_nose_wheel(wheel: String) -> Node3D:
 	return pivot
 
 
+# A plain rod beside a front wheel's pivot, in the model's axle material, which
+# AR stretches from inside the hood to the wheel's hub (_show_kart_nose_parts)
+func _make_ar_axle(pivot: Node3D, stubs: MeshInstance3D, axle_name: String) -> MeshInstance3D:
+	var rod = CylinderMesh.new()
+	rod.top_radius = KART_NOSE_AXLE_RADIUS_AR
+	rod.bottom_radius = KART_NOSE_AXLE_RADIUS_AR
+	rod.height = 1.0   # stretched to length by its scale
+	var axle = MeshInstance3D.new()
+	axle.name = axle_name
+	axle.mesh = rod
+	if stubs != null:
+		axle.material_override = stubs.get_active_material(0)
+	axle.layers = 1
+	axle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	axle.visible = false
+	pivot.get_parent().add_child(axle)
+	return axle
+
+
 # Keeps the nose in front of the camera's eye and its wheels turned like the
 # real kart's
 func _update_kart_nose() -> void:
@@ -773,14 +849,59 @@ func _update_kart_nose() -> void:
 		return
 	var cam = _kart_nose.get_parent() as Camera3D
 	# AR mode switches the kart camera to an off-centre frustum
-	var eye = KART_NOSE_EYE_AR if cam.projection == Camera3D.PROJECTION_FRUSTUM else KART_NOSE_EYE
+	var ar = cam.projection == Camera3D.PROJECTION_FRUSTUM
+	var eye = KART_NOSE_EYE_AR if ar else KART_NOSE_EYE
+	# The off-centre frustum puts the middle of the screen off to one side of the
+	# camera's straight-ahead, so turn the kart to face the middle of the screen
+	var turn = 0.0
+	if ar and is_instance_valid(ar_backdrop_mesh):
+		turn = atan2(-ar_backdrop_mesh.position.x, AR_BACKDROP_DIST)
+	if _kart_nose_ar_shown != ar:
+		_show_kart_nose_parts(ar)
 	# the model faces +Z, so it's turned round to face the camera's -Z. Placed in
 	# world units, as the regular kart camera is scaled up with the kart model
 	_kart_nose.global_transform = cam.global_transform.orthonormalized() \
+		* Transform3D(Basis(Vector3.UP, turn)) \
+		* Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(KART_NOSE_TILT_AR_DEG) if ar else 0.0)) \
 		* Transform3D(Basis(Vector3.UP, PI), Vector3(0, -eye.y, eye.x))
 	for pair in _kart_nose_wheels:
 		if is_instance_valid(pair[0]) and is_instance_valid(pair[1]):
 			pair[0].rotation = pair[1].rotation
+
+
+# Shows the whole kart at its real shape in AR, or just the flattened front otherwise
+func _show_kart_nose_parts(ar: bool) -> void:
+	_kart_nose_ar_shown = ar
+	var parts = KART_NOSE_PARTS_AR if ar else KART_NOSE_PARTS
+	for node in _kart_nose.find_children("*", "GeometryInstance3D", true, false):
+		# the front wheels' meshes were renamed when they got a pivot
+		node.visible = node.name.trim_suffix("Mesh") in parts
+	var chassis = _kart_nose.find_child("Chassis", true, false) as MeshInstance3D
+	if chassis != null:
+		chassis.transform = _kart_nose_chassis_full * Transform3D(Basis.from_scale(Vector3(1, 1, KART_NOSE_HOOD_WIDTH_AR))) \
+			if ar else _kart_nose_chassis_flat
+	# the model's sideways axis is its Z
+	var spread = KART_NOSE_WHEEL_SPREAD_AR if ar else 1.0
+	var width = KART_NOSE_WHEEL_WIDTH_AR if ar else 1.0
+	var size = KART_NOSE_WHEEL_SIZE_AR if ar else 1.0
+	for pivot in _kart_nose_wheel_base:
+		if is_instance_valid(pivot):
+			var base: Vector3 = _kart_nose_wheel_base[pivot]
+			var wheel_box = (pivot.get_child(0) as MeshInstance3D).get_aabb()
+			# moved in by half of what its width gains, and up by what its radius gains
+			var half = wheel_box.size.z / 2.0
+			var radius = wheel_box.size.y / 2.0
+			pivot.position = Vector3(base.x, base.y + (size - 1.0) * radius,
+				base.z * spread - signf(base.z) * (width - 1.0) * half)
+			pivot.scale = Vector3(size, size, width)
+			# its axle runs along Z from inside the hood to the hub (the cylinder's
+			# length is along its Y, so it's laid down first)
+			var axle = _kart_nose_ar_axles.get(pivot) as MeshInstance3D
+			if is_instance_valid(axle):
+				var hub = absf(pivot.position.z)
+				var length = maxf(hub - KART_NOSE_AXLE_INNER_AR, 0.01)
+				axle.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2).scaled(Vector3(1, 1, length)),
+					Vector3(pivot.position.x, pivot.position.y, signf(base.z) * (KART_NOSE_AXLE_INNER_AR + length / 2.0)))
 
 
 func _setup_camera_backdrop(cam: Camera3D) -> void:

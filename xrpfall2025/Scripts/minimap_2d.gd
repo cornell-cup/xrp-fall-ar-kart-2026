@@ -13,6 +13,9 @@ extends Control
 @export var free_area: float = 0.0
 ## Free play grid spacing in world units (50 = 1 m on the race tracks' scale).
 @export var grid_spacing: float = 50.0
+## Free play: a small checkered square at the centre, where the kart starts.
+## Off in the Track Builder, which has its own starting circle.
+@export var show_start_marker: bool = true
 
 const NAVY := Color("#161C28")
 const DARKEST := Color("#0B0F17")
@@ -38,6 +41,15 @@ var _panel_edge: StyleBoxFlat
 # The karts are drawn on their own layer every frame; the panel and track underneath
 # only redraw when they change
 var _markers: Control
+# Track Builder: the start circle (world position and radius in world units);
+# radius 0 = none
+var _start_circle_pos := Vector3.ZERO
+var _start_circle_radius := 0.0
+# how far it has popped up, 0..1 (scales the whole circle)
+var _start_circle_grow := 1.0
+# Track Builder: the path driven so far (world X/Z) and its road half width
+var _trail := PackedVector2Array()
+var _trail_half_width := 0.0
 
 
 func _ready() -> void:
@@ -130,12 +142,40 @@ func _to_map(world: Vector3) -> Vector2:
 	return Vector2(world.x, world.z) * _scale + _offset
 
 
+# Track Builder: shows the start circle (radius in world units); 0 hides it.
+# grow (0..1) scales it, for its pop-up animation
+func set_start_circle(world_pos: Vector3, radius: float, grow: float = 1.0) -> void:
+	_start_circle_pos = world_pos
+	_start_circle_radius = radius
+	_start_circle_grow = grow
+	queue_redraw()
+
+
+# Track Builder: draws the path driven so far as a road (world X/Z points)
+func set_trail(points: PackedVector2Array, half_width: float) -> void:
+	_trail = points
+	_trail_half_width = half_width
+	queue_redraw()
+
+
 func _draw() -> void:
 	var rect := _map_rect()
 	draw_style_box(_panel_edge, Rect2(rect.position + Vector2(0, EDGE_DEPTH), rect.size))
 	draw_style_box(_panel, rect)
 	if free_area > 0.0:
 		_draw_free_area()
+		if _trail.size() >= 2:
+			var trail_map := PackedVector2Array()
+			for p in _trail:
+				trail_map.append(p * _scale + _offset)
+			var road_w := maxf(_trail_half_width * 2.0 * _scale, min_road_width)
+			_draw_round_line(trail_map, LIGHT_GREY, road_w + 6.0)
+			_draw_round_line(trail_map, ROAD, road_w)
+		if _start_circle_radius > 0.0:
+			var c := _to_map(_start_circle_pos)
+			var g := maxf(_start_circle_grow, 0.0)
+			if g > 0.01:
+				_draw_flag_circle(c, _start_circle_radius * _scale * g, 8.0 * g)
 	elif _track_map.size() < 2:
 		return
 	else:
@@ -231,11 +271,55 @@ func _draw_free_area() -> void:
 		draw_line(_to_map(Vector3(w, 0, -half)), _to_map(Vector3(w, 0, half)), color, width)
 		draw_line(_to_map(Vector3(-half, 0, w)), _to_map(Vector3(half, 0, w)), color, width)
 	draw_rect(Rect2(top_left, bottom_right - top_left), LIGHT_GREY, false, 2.0)
+	if not show_start_marker:
+		return
 	var c := _to_map(Vector3.ZERO)
 	var s := 6.0
 	for col in 2:
 		for row in 2:
 			draw_rect(Rect2(c + Vector2(col - 1, row - 1) * s, Vector2(s, s)), WHITE if (col + row) % 2 == 0 else NAVY)
+
+
+# A see-through checkerboard disc edged with a solid checkered band like a
+# finish flag, band pixels wide, centred on radius r
+func _draw_flag_circle(c: Vector2, r: float, band: float) -> void:
+	var square := band
+	var inner := r - band / 2.0
+	if inner <= 0.0:
+		return
+	# the inside: squares clipped to the circle
+	var disc := PackedVector2Array()
+	for i in 48:
+		disc.append(c + Vector2.from_angle(TAU * i / 48.0) * inner)
+	var cells := int(ceil(inner / square))
+	for gx in range(-cells, cells):
+		for gy in range(-cells, cells):
+			var o := c + Vector2(gx, gy) * square
+			var cell := PackedVector2Array([o, o + Vector2(square, 0), o + Vector2(square, square), o + Vector2(0, square)])
+			var color := Color(WHITE, 0.3) if (gx + gy) % 2 == 0 else Color(DARKEST, 0.3)
+			for piece in Geometry2D.intersect_polygons(cell, disc):
+				# slivers at the edge too thin to fill (they fail to triangulate)
+				if _polygon_area(piece) > 0.5:
+					draw_colored_polygon(piece, color)
+	# the band
+	# an even count, so the pattern meets itself all the way round
+	var count := maxi(8, int(round(TAU * r / square / 2.0)) * 2)
+	for i in count:
+		var a0 := TAU * i / count
+		var a1 := TAU * (i + 1) / count
+		var d0 := Vector2.from_angle(a0)
+		var d1 := Vector2.from_angle(a1)
+		var r0 := r - band / 2.0
+		var r1 := r + band / 2.0
+		draw_colored_polygon(PackedVector2Array([d0 * r0 + c, d0 * r1 + c, d1 * r1 + c, d1 * r0 + c]),
+			WHITE if i % 2 == 0 else DARKEST)
+
+
+func _polygon_area(points: PackedVector2Array) -> float:
+	var area := 0.0
+	for i in points.size():
+		area += points[i].cross(points[(i + 1) % points.size()])
+	return absf(area) / 2.0
 
 
 func _draw_rival(pos: Vector2) -> void:

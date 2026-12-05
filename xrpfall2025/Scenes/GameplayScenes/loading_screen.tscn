@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3 uid="uid://disynh206e0g"]
+[gd_scene load_steps=17 format=3 uid="uid://disynh206e0g"]
 
 [ext_resource type="Script" uid="uid://uql8jbqa66w5" path="res://Scripts/loading_screen.gd" id="1_script"]
 [ext_resource type="Theme" uid="uid://dtpq031k23ppy" path="res://Assets/ar_kart_ui/godot/ar_kart_theme.tres" id="2_theme"]
@@ -11,6 +11,9 @@
 [ext_resource type="FontFile" uid="uid://dkrwwpti7xy33" path="res://Assets/ar_kart_ui/fonts/Rubik.ttf" id="10_rubik"]
 [ext_resource type="Script" uid="uid://op70qnfkwf5d" path="res://Scripts/hover_button.gd" id="11_hover"]
 [ext_resource type="FontVariation" uid="uid://d37faedn21306" path="res://UI/rubik_black.tres" id="12_black"]
+[ext_resource type="Texture2D" uid="uid://dy8mj8rslmhbp" path="res://Assets/ar_kart_ui/icons/quit_button_hover@2x.png" id="13_quit_hover"]
+[ext_resource type="Texture2D" uid="uid://ds1nf50tkg00o" path="res://Assets/ar_kart_ui/icons/quit_button_normal@2x.png" id="14_quit_normal"]
+[ext_resource type="Texture2D" uid="uid://d11w2hgan44ll" path="res://Assets/ar_kart_ui/icons/quit_button_pressed@2x.png" id="15_quit_pressed"]
 
 [sub_resource type="FontVariation" id="FontVariation_heading"]
 base_font = ExtResource("10_rubik")
@@ -145,3 +148,20 @@ theme_override_font_sizes/font_size = 40
 text = "CONTINUE"
 script = ExtResource("11_hover")
 hover_sound = true
+
+[node name="QuitButton" type="TextureButton" parent="." groups=["back_sfx"]]
+layout_mode = 0
+offset_left = 120.0
+offset_top = 52.0
+offset_right = 240.0
+offset_bottom = 182.0
+tooltip_text = "Quit"
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("14_quit_normal")
+texture_pressed = ExtResource("15_quit_pressed")
+texture_hover = ExtResource("13_quit_hover")
+ignore_texture_size = true
+stretch_mode = 5
+script = ExtResource("11_hover")
+hover_sound = true
+outline_corner = 30

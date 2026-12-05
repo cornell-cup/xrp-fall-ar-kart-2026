@@ -1,12 +1,12 @@
 [gd_scene load_steps=12 format=3 uid="uid://by4tp8ngpb2ux"]
 
-[ext_resource type="Script" uid="uid://bo5v8cr2ptpos" path="res://Scripts/track_builder.gd" id="1_qc0ov"]
-[ext_resource type="PackedScene" uid="uid://dmtk2kn15ygii" path="res://Scenes/Prefabs/straight_road.tscn" id="2_dthog"]
-[ext_resource type="Script" uid="uid://djacw0g0r3hpt" path="res://Scenes/GameplayScenes/track_part_spawner.gd" id="3_2u0tw"]
-[ext_resource type="PackedScene" uid="uid://s6s8vell18yd" path="res://Scenes/Prefabs/15degree_road.tscn" id="4_buuhq"]
-[ext_resource type="PackedScene" uid="uid://drhckipbmuqft" path="res://Scenes/Prefabs/30degree_road.tscn" id="5_ypxti"]
-[ext_resource type="PackedScene" uid="uid://dsqso75yke0oa" path="res://Scenes/Prefabs/45degree_road.tscn" id="6_i2bqm"]
-[ext_resource type="PackedScene" uid="uid://cfpm5bhi22tle" path="res://Scenes/Prefabs/60degree_road.tscn" id="7_sqw8x"]
+[ext_resource type="Script" uid="uid://bo5v8cr2ptpos" path="res://Scripts/old_track_builder.gd" id="1_8u01n"]
+[ext_resource type="Script" uid="uid://djacw0g0r3hpt" path="res://Scenes/GameplayScenes/track_part_spawner.gd" id="2_6vlfx"]
+[ext_resource type="PackedScene" uid="uid://dmtk2kn15ygii" path="res://Scenes/Prefabs/straight_road.tscn" id="3_l8cah"]
+[ext_resource type="PackedScene" uid="uid://s6s8vell18yd" path="res://Scenes/Prefabs/15degree_road.tscn" id="4_crfv6"]
+[ext_resource type="PackedScene" uid="uid://drhckipbmuqft" path="res://Scenes/Prefabs/30degree_road.tscn" id="5_u6hve"]
+[ext_resource type="PackedScene" uid="uid://dsqso75yke0oa" path="res://Scenes/Prefabs/45degree_road.tscn" id="6_4nsby"]
+[ext_resource type="PackedScene" uid="uid://cfpm5bhi22tle" path="res://Scenes/Prefabs/60degree_road.tscn" id="7_kgchg"]
 
 [sub_resource type="LabelSettings" id="LabelSettings_i2bqm"]
 font_size = 41
@@ -20,9 +20,8 @@ albedo_color = Color(0.729412, 0, 0, 1)
 [sub_resource type="Curve3D" id="Curve3D_i2bqm"]
 closed = true
 
-[node name="BuilderRoot" type="Node3D" node_paths=PackedStringArray("camera")]
-script = ExtResource("1_qc0ov")
-camera = NodePath("Camera3D")
+[node name="BuilderRoot" type="Node3D"]
+script = ExtResource("1_8u01n")
 
 [node name="Control" type="Control" parent="."]
 layout_mode = 3
@@ -37,8 +36,8 @@ offset_bottom = 59.0
 theme_override_font_sizes/font_size = 46
 action_mode = 0
 text = "Straight"
-script = ExtResource("3_2u0tw")
-spawned_piece = ExtResource("2_dthog")
+script = ExtResource("2_6vlfx")
+spawned_piece = ExtResource("3_l8cah")
 
 [node name="15 Button" type="Button" parent="Control"]
 layout_mode = 0
@@ -48,8 +47,8 @@ offset_bottom = 144.0
 theme_override_font_sizes/font_size = 46
 action_mode = 0
 text = "15 Degrees"
-script = ExtResource("3_2u0tw")
-spawned_piece = ExtResource("4_buuhq")
+script = ExtResource("2_6vlfx")
+spawned_piece = ExtResource("4_crfv6")
 
 [node name="30 Button" type="Button" parent="Control"]
 layout_mode = 0
@@ -59,8 +58,8 @@ offset_bottom = 216.0
 theme_override_font_sizes/font_size = 46
 action_mode = 0
 text = "30 Degrees"
-script = ExtResource("3_2u0tw")
-spawned_piece = ExtResource("5_ypxti")
+script = ExtResource("2_6vlfx")
+spawned_piece = ExtResource("5_u6hve")
 
 [node name="45 Button" type="Button" parent="Control"]
 layout_mode = 0
@@ -70,8 +69,8 @@ offset_bottom = 288.0
 theme_override_font_sizes/font_size = 46
 action_mode = 0
 text = "45 Degrees"
-script = ExtResource("3_2u0tw")
-spawned_piece = ExtResource("6_i2bqm")
+script = ExtResource("2_6vlfx")
+spawned_piece = ExtResource("6_4nsby")
 
 [node name="60 Button" type="Button" parent="Control"]
 layout_mode = 0
@@ -81,8 +80,8 @@ offset_bottom = 360.0
 theme_override_font_sizes/font_size = 46
 action_mode = 0
 text = "60 Degrees"
-script = ExtResource("3_2u0tw")
-spawned_piece = ExtResource("7_sqw8x")
+script = ExtResource("2_6vlfx")
+spawned_piece = ExtResource("7_kgchg")
 
 [node name="Label" type="Label" parent="Control"]
 layout_mode = 0
@@ -120,7 +119,7 @@ dialog_hide_on_ok = true
 
 [node name="Track" type="Node3D" parent="."]
 
-[node name="RootPart" parent="Track" instance=ExtResource("2_dthog")]
+[node name="RootPart" parent="Track" instance=ExtResource("3_l8cah")]
 unique_name_in_owner = true
 
 [node name="Straight Road Model" parent="Track/RootPart" index="0"]

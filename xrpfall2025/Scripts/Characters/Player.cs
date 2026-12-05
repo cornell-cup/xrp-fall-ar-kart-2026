@@ -258,7 +258,8 @@ public partial class Player : Car
 	{
 		if (frontWheelL == null || frontWheelR == null)
 			return;
-		float target = SteeringInput();
+		// straight ahead while driving is switched off (the keys are for a popup)
+		float target = controlsLocked ? 0f : SteeringInput();
 		wheelSteer = Mathf.Lerp(wheelSteer, target, Mathf.Min(1f, (float)delta * WHEELFOLLOW));
 
 		Vector3 pos = charbody3d.GlobalPosition;
@@ -323,47 +324,54 @@ public partial class Player : Car
 			GD.Print("No customization file found.");
 			return;
 		}
-		else 
-		{
-			GD.Print("File Found.");
-		}
 
-		string json = File.ReadAllText(path);
-		var data = JsonSerializer.Deserialize<CustomizationData>(json);
-
-		if (data != null && !string.IsNullOrEmpty(data.CarColor))
-		{
-			Color color = new Color(data.CarColor); // Godot parses "#RRGGBB"
-			
-			if (color != null){
-				GD.Print(color);
-			}
-			
-			SetCarColor(color);
-		}
+		var data = JsonSerializer.Deserialize<CustomizationData>(File.ReadAllText(path));
+		if (data == null || string.IsNullOrEmpty(data.CarColor))
+			return;
+		// Godot parses "#RRGGBB". Older files only have the body colour
+		Color body = new Color(data.CarColor);
+		Color dark = string.IsNullOrEmpty(data.CarColorDark) ? body.Darkened(0.3f) : new Color(data.CarColorDark);
+		Color accent = string.IsNullOrEmpty(data.CarAccent) ? new Color("#0070FF") : new Color(data.CarAccent);
+		PaintKart(body, dark, accent);
 	}
-	
-	// Sets the material of the car to the proper color
+
 	protected override void SetCarColor(Color color)
 	{
-		if (carMesh == null)
+		PaintKart(color, color.Darkened(0.3f), new Color("#0070FF"));
+	}
+
+	/// <summary>
+	/// Paints the kart model by its materials' names: the body ("Hull red", on the
+	/// chassis and steering wheel), its darker panels ("Hull red dark") and the trim
+	/// ("Blue", on the chassis and wheel hubs). Everything else (tyres, black, white)
+	/// stays as it is. NetworkReceiver copies these onto the AR view's kart
+	/// </summary>
+	private void PaintKart(Color body, Color dark, Color accent)
+	{
+		Node model = carMesh?.GetParent();
+		if (model == null)
 		{
 			GD.PrintErr("Car mesh not found!");
 			return;
 		}
-
-		var mat = carMesh.GetActiveMaterial(0) as StandardMaterial3D;
-		if (mat != null)
+		var paints = new System.Collections.Generic.Dictionary<string, Color>
 		{
-			var newMat = (StandardMaterial3D)mat.Duplicate();
-			newMat.AlbedoColor = color;
-			carMesh.SetSurfaceOverrideMaterial(0, newMat);
-		}
-		else
+			{ "Hull red", body }, { "Hull red dark", dark }, { "Blue", accent },
+		};
+		foreach (Node node in model.FindChildren("*", "MeshInstance3D", true, false))
 		{
-			var newMat = new StandardMaterial3D();
-			newMat.AlbedoColor = color;
-			carMesh.MaterialOverride = newMat;
+			var mesh = (MeshInstance3D)node;
+			if (mesh.Mesh == null)
+				continue;
+			for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+			{
+				var mat = mesh.Mesh.SurfaceGetMaterial(i) as StandardMaterial3D;
+				if (mat == null || !paints.TryGetValue(mat.ResourceName, out Color color))
+					continue;
+				var painted = (StandardMaterial3D)mat.Duplicate();
+				painted.AlbedoColor = color;
+				mesh.SetSurfaceOverrideMaterial(i, painted);
+			}
 		}
 	}
 
@@ -371,6 +379,10 @@ public partial class Player : Car
 	{
 		[System.Text.Json.Serialization.JsonPropertyName("car_color")]
 		public string CarColor { get; set; }
+		[System.Text.Json.Serialization.JsonPropertyName("car_color_dark")]
+		public string CarColorDark { get; set; }
+		[System.Text.Json.Serialization.JsonPropertyName("car_accent")]
+		public string CarAccent { get; set; }
 	}
 	 
 }

@@ -7,6 +7,9 @@ extends Control
 # Free play (free_play.tscn): no laps, places or items, so the HUD shows only the
 # timer (plus the status bar and pause menu, as in a race)
 @export var free_play := false
+# Free play only: show the timer at the top. The Track Builder turns it off and
+# puts its START BUILDING button there instead
+@export var show_timer := true
 # Free play's timer font size (the race timer's is 48)
 const FREE_PLAY_TIMER_SIZE := 100
 
@@ -260,7 +263,7 @@ func _end_countdown():
 	countdown_active = false
 	
 	# Again could be done better if I want to keep this
-	$Stopwatch.visible = true
+	$Stopwatch.visible = show_timer or not free_play
 	if free_play:
 		# top centre of the HUD (laid out by now, unlike in _ready)
 		stopwatch_label.global_position = global_position + Vector2((size.x - stopwatch_label.size.x) / 2.0, 40.0)

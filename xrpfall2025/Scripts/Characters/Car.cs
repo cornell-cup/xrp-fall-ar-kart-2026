@@ -41,6 +41,8 @@ public partial class Car : Node
 	protected bool finishedRace = false;
 	//flipped to true by the hud's "countdown_finished" signal (hooked up in SceneManager)
 	protected bool raceStarted = false; 
+	// Driving switched off by SetControlsEnabled(false), e.g. while a popup needs the keyboard
+	protected bool controlsLocked = false;
 	protected Path3D track;
 
 	//checkpoints passed for the onFinishline Collision check --> lap increment
@@ -184,12 +186,68 @@ public partial class Car : Node
 	{
 		get
 		{
-			//move the aabb to the actual object's transform
-			//otherwise the aabb sits in the origin
-			Aabb temp = csgBox3D.GetAabb();
-			temp.Position = charbody3d.GlobalPosition - temp.Size / 2;
-			return temp;
+			//the box where it actually is in the world, turned with the car
+			return csgBox3D.GlobalTransform * csgBox3D.GetAabb();
 		}
+	}
+
+	//the kart model's pieces (body, wheels, seat...), found the first time they're needed
+	private List<MeshInstance3D> parts = null;
+	//the kart's cameras. The player's kart camera carries a copy of the kart's
+	//front that's drawn in the kart view, which is made (and remade when AR
+	//starts) after the kart is ready, so its pieces are looked up each time
+	private List<Camera3D> cameras = null;
+
+	/// <summary>
+	/// Whether any piece of the kart touches the item box's model, as they're
+	/// drawn right now (the box spins, sways and bobs). Each piece is tested as
+	/// its own box, turned with it. The kart front drawn in the kart view counts
+	/// too, so a box that visibly hits it is picked up
+	/// </summary>
+	public bool Touches(VisualInstance3D item)
+	{
+		Transform3D itemT = item.GlobalTransform;
+		Aabb itemBox = item.GetAabb();
+		Aabb itemWorld = itemT * itemBox;
+		if (parts == null)
+		{
+			parts = new List<MeshInstance3D>();
+			cameras = new List<Camera3D>();
+			foreach (Node n in charbody3d.FindChildren("*", "Camera3D", true, false))
+				cameras.Add((Camera3D)n);
+			foreach (Node n in charbody3d.FindChildren("*", "MeshInstance3D", true, false))
+			{
+				bool onCamera = false;
+				for (Node p = n.GetParent(); p != null && p != charbody3d; p = p.GetParent())
+					if (p is Camera3D) { onCamera = true; break; }
+				if (!onCamera)
+					parts.Add((MeshInstance3D)n);
+			}
+		}
+		foreach (MeshInstance3D part in parts)
+			if (PartTouches(part, itemT, itemBox, itemWorld))
+				return true;
+		foreach (Camera3D cam in cameras)
+		{
+			if (!IsInstanceValid(cam))
+				continue;
+			foreach (Node n in cam.FindChildren("*", "MeshInstance3D", true, false))
+				if (PartTouches((MeshInstance3D)n, itemT, itemBox, itemWorld))
+					return true;
+		}
+		return false;
+	}
+
+	private static bool PartTouches(MeshInstance3D part, Transform3D itemT, Aabb itemBox, Aabb itemWorld)
+	{
+		if (!IsInstanceValid(part) || !part.IsVisibleInTree())
+			return false;
+		Transform3D t = part.GlobalTransform;
+		Aabb box = part.GetAabb();
+		//quick check first: nowhere near each other at all
+		if (!(t * box).Intersects(itemWorld))
+			return false;
+		return Utils.BoxesOverlap(t, box, itemT, itemBox);
 	}
 
 	/// <summary>
@@ -547,6 +605,16 @@ public partial class Car : Node
 	public void RaceStarted()
 	{
 		raceStarted = true;
+	}
+
+	/// <summary>
+	/// Turns driving off (false) or back on (true) after the countdown, e.g. while a
+	/// popup needs the keyboard. Off also stops the real XRP (see NetworkReceiver._in_gameplay)
+	/// </summary>
+	public void SetControlsEnabled(bool enabled)
+	{
+		raceStarted = enabled;
+		controlsLocked = !enabled;
 	}
 
 }

@@ -1,0 +1,246 @@
+[gd_scene load_steps=14 format=3 uid="uid://bmmm75w5rh0tn"]
+
+[ext_resource type="Script" uid="uid://bpy4qgnc8ot86" path="res://Scripts/track_builder_popup.gd" id="1_script"]
+[ext_resource type="Theme" uid="uid://dtpq031k23ppy" path="res://Assets/ar_kart_ui/godot/ar_kart_theme.tres" id="2_theme"]
+[ext_resource type="FontVariation" uid="uid://d37faedn21306" path="res://UI/rubik_black.tres" id="3_black"]
+[ext_resource type="FontFile" uid="uid://dkrwwpti7xy33" path="res://Assets/ar_kart_ui/fonts/Rubik.ttf" id="4_rubik"]
+[ext_resource type="Script" uid="uid://op70qnfkwf5d" path="res://Scripts/hover_button.gd" id="5_hover"]
+[ext_resource type="Texture2D" uid="uid://k5agg8n85n2o" path="res://Assets/ar_kart_ui/free_play/track_builder_icon@2x.png" id="6_icon"]
+[ext_resource type="Texture2D" uid="uid://d2satt7tteh08" path="res://Assets/ar_kart_ui/icons/icon_home_white@2x.png" id="7_start"]
+[ext_resource type="Texture2D" uid="uid://d2w6he0d3r8xu" path="res://Assets/ar_kart_ui/free_play/icon_steering@2x.png" id="8_steering"]
+[ext_resource type="Texture2D" uid="uid://bovox3g7w3ngu" path="res://Assets/ar_kart_ui/icons/icon_warning_white@2x.png" id="9_warning"]
+[ext_resource type="Texture2D" uid="uid://cdgufsfqsr61u" path="res://Assets/ar_kart_ui/icons/icon_slow_white@2x.png" id="10_slow"]
+[ext_resource type="Texture2D" uid="uid://grfok3h6kgxt" path="res://Assets/ar_kart_ui/icons/icon_restart_white@2x.png" id="11_restart"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
+content_margin_left = 62.0
+content_margin_top = 40.0
+content_margin_right = 62.0
+content_margin_bottom = 44.0
+bg_color = Color(0.086, 0.11, 0.157, 1)
+border_width_left = 5
+border_width_top = 5
+border_width_right = 5
+border_width_bottom = 5
+border_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 44
+corner_radius_top_right = 44
+corner_radius_bottom_right = 44
+corner_radius_bottom_left = 44
+corner_detail = 20
+shadow_color = Color(0, 0, 0, 0.45)
+shadow_size = 28
+shadow_offset = Vector2(0, 12)
+
+[sub_resource type="FontVariation" id="FontVariation_semibold"]
+base_font = ExtResource("4_rubik")
+variation_opentype = {
+2003265652: 600
+}
+
+[node name="TrackBuilderPopup" type="Control"]
+texture_filter = 4
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_script")
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.043, 0.059, 0.09, 0.6)
+
+[node name="Card" type="PanelContainer" parent="."]
+custom_minimum_size = Vector2(1200, 0)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -600.0
+offset_top = -420.0
+offset_right = 600.0
+offset_bottom = 420.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="Column" type="VBoxContainer" parent="Card"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Icon" type="TextureRect" parent="Card/Column"]
+custom_minimum_size = Vector2(120, 128)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("6_icon")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="Card/Column"]
+custom_minimum_size = Vector2(0, 110)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_shadow_color = Color(0.765, 0.8, 0.855, 1)
+theme_override_constants/shadow_offset_x = -2
+theme_override_constants/shadow_offset_y = 6
+theme_override_fonts/font = ExtResource("3_black")
+theme_override_font_sizes/font_size = 84
+text = "TRACK BUILDER"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Rows" type="VBoxContainer" parent="Card/Column"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Start" type="HBoxContainer" parent="Card/Column/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 25
+
+[node name="Icon" type="TextureRect" parent="Card/Column/Rows/Start"]
+custom_minimum_size = Vector2(60, 60)
+layout_mode = 2
+texture = ExtResource("7_start")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Text" type="RichTextLabel" parent="Card/Column/Rows/Start"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_fonts/normal_font = SubResource("FontVariation_semibold")
+theme_override_fonts/bold_font = ExtResource("3_black")
+theme_override_font_sizes/normal_font_size = 26
+theme_override_font_sizes/bold_font_size = 26
+bbcode_enabled = true
+text = "[b][color=#ffffff]Park where you want to start.[/color][/b] [color=#dde3ec]Face forward, then press START BUILDING to place a checkered starting circle around the kart.[/color]"
+fit_content = true
+scroll_active = false
+
+[node name="Drive" type="HBoxContainer" parent="Card/Column/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 25
+
+[node name="Icon" type="TextureRect" parent="Card/Column/Rows/Drive"]
+custom_minimum_size = Vector2(60, 60)
+layout_mode = 2
+texture = ExtResource("8_steering")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Text" type="RichTextLabel" parent="Card/Column/Rows/Drive"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_fonts/normal_font = SubResource("FontVariation_semibold")
+theme_override_fonts/bold_font = ExtResource("3_black")
+theme_override_font_sizes/normal_font_size = 26
+theme_override_font_sizes/bold_font_size = 26
+bbcode_enabled = true
+text = "[b][color=#ffffff]Drive one lap.[/color][/b] [color=#dde3ec]Your path draws the track on the map as you go, and driving back into the starting circle finishes it.[/color]"
+fit_content = true
+scroll_active = false
+
+[node name="StartTag" type="HBoxContainer" parent="Card/Column/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 25
+
+[node name="Icon" type="TextureRect" parent="Card/Column/Rows/StartTag"]
+custom_minimum_size = Vector2(60, 60)
+layout_mode = 2
+texture = ExtResource("9_warning")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Text" type="RichTextLabel" parent="Card/Column/Rows/StartTag"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_fonts/normal_font = SubResource("FontVariation_semibold")
+theme_override_fonts/bold_font = ExtResource("3_black")
+theme_override_font_sizes/normal_font_size = 26
+theme_override_font_sizes/bold_font_size = 26
+bbcode_enabled = true
+text = "[b][color=#ffc93c]Put a tag at the starting circle.[/color][/b] [color=#ffe3a3]The kart drifts a little over a lap, so seeing this tag again at the end lets the track line up and close.[/color]"
+fit_content = true
+scroll_active = false
+
+[node name="Tags" type="HBoxContainer" parent="Card/Column/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 25
+
+[node name="Icon" type="TextureRect" parent="Card/Column/Rows/Tags"]
+custom_minimum_size = Vector2(60, 60)
+layout_mode = 2
+texture = ExtResource("10_slow")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Text" type="RichTextLabel" parent="Card/Column/Rows/Tags"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_fonts/normal_font = SubResource("FontVariation_semibold")
+theme_override_fonts/bold_font = ExtResource("3_black")
+theme_override_font_sizes/normal_font_size = 26
+theme_override_font_sizes/bold_font_size = 26
+bbcode_enabled = true
+text = "[b][color=#ffffff]Drive slowly past every tag.[/color][/b] [color=#dde3ec]Tags are only picked up within 1 m, so pass each one at least once, up close and at a steady speed.[/color]"
+fit_content = true
+scroll_active = false
+
+[node name="Race" type="HBoxContainer" parent="Card/Column/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 25
+
+[node name="Icon" type="TextureRect" parent="Card/Column/Rows/Race"]
+custom_minimum_size = Vector2(60, 60)
+layout_mode = 2
+texture = ExtResource("11_restart")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Text" type="RichTextLabel" parent="Card/Column/Rows/Race"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_fonts/normal_font = SubResource("FontVariation_semibold")
+theme_override_fonts/bold_font = ExtResource("3_black")
+theme_override_font_sizes/normal_font_size = 26
+theme_override_font_sizes/bold_font_size = 26
+bbcode_enabled = true
+text = "[b][color=#ffffff]Race from the starting circle.[/color][/b] [color=#dde3ec]Before racing this track, park in the same spot, facing the same way as when you built it.[/color]"
+fit_content = true
+scroll_active = false
+
+[node name="Gap" type="Control" parent="Card/Column"]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+
+[node name="ButtonRow" type="CenterContainer" parent="Card/Column"]
+layout_mode = 2
+
+[node name="StartButton" type="Button" parent="Card/Column/ButtonRow" groups=["race_sfx"]]
+custom_minimum_size = Vector2(480, 116)
+layout_mode = 2
+theme_type_variation = &"WhiteButton"
+theme_override_fonts/font = ExtResource("3_black")
+theme_override_font_sizes/font_size = 56
+text = "LET'S BUILD!"
+script = ExtResource("5_hover")
+hover_sound = true

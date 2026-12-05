@@ -1,19 +1,49 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=10 format=3 uid="uid://cy5fpb6ymmkgu"]
 
 [ext_resource type="Script" path="res://Scripts/free_play.gd" id="1_script"]
 [ext_resource type="PackedScene" uid="uid://cbhuwjvyk2t2t" path="res://Scenes/Prefabs/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" uid="uid://drsnmi4pkc6t5" path="res://Scenes/Prefabs/hud.tscn" id="3_hud"]
-[ext_resource type="PackedScene" path="res://Scenes/Prefabs/free_play_popup.tscn" id="4_popup"]
-[ext_resource type="Script" path="res://Scripts/minimap_2d.gd" id="5_minimap"]
+[ext_resource type="PackedScene" uid="uid://b56adkgvu8it3" path="res://Scenes/Prefabs/free_play_popup.tscn" id="4_popup"]
+[ext_resource type="Script" uid="uid://bt3tde2617biy" path="res://Scripts/minimap_2d.gd" id="5_minimap"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
 size = Vector3(1000, 1, 1000)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ground"]
-albedo_color = Color(0.520673, 0.458974, 0.658289, 1)
+[sub_resource type="Shader" id="Shader_checker"]
+code = "shader_type spatial;
+
+// White and grey checkerboard, fixed to the world so it doesn't move with the mesh.
+// square_size is in world units (50 = 1 m, so 25 = 50 cm, the same as the minimap grid_spacing)
+uniform vec4 color_a : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform vec4 color_b : source_color = vec4(0.55, 0.65, 0.85, 1.0);
+uniform float square_size = 25.0;
+
+varying vec3 world_pos;
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	// box-filtered checker: blends to the average colour far away instead of shimmering
+	vec2 p = world_pos.xz / square_size;
+	vec2 w = fwidth(p) + 0.0001;
+	vec2 i = 2.0 * (abs(fract((p - 0.5 * w) * 0.5) - 0.5) - abs(fract((p + 0.5 * w) * 0.5) - 0.5)) / w;
+	float k = 0.5 - 0.5 * i.x * i.y;
+	ALBEDO = mix(color_a.rgb, color_b.rgb, k);
+	ROUGHNESS = 0.9;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ground"]
+render_priority = 0
+shader = SubResource("Shader_checker")
+shader_parameter/color_a = Color(1, 1, 1, 1)
+shader_parameter/color_b = Color(0.55, 0.65, 0.85, 1)
+shader_parameter/square_size = 25.0
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
-material = SubResource("StandardMaterial3D_ground")
+material = SubResource("ShaderMaterial_ground")
 size = Vector2(1000, 1000)
 
 [node name="FreePlay" type="Node"]
@@ -29,8 +59,8 @@ script = ExtResource("1_script")
 shape = SubResource("BoxShape3D_ground")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Ground"]
-layers = 3
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+layers = 3
 mesh = SubResource("PlaneMesh_ground")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]

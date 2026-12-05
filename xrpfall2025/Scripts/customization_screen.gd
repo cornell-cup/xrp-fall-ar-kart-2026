@@ -1,40 +1,51 @@
 extends Control
 
+# The kart colours, in XRP colours, one per card (Car1, Car2, Car3): the body, its
+# darker panels, and the trim. Player.cs paints the kart with these from
+# user://customization.json
+const KART_COLORS := [
+	{"body": "#D0112B", "dark": "#8E0A1C", "accent": "#0070FF"},   # XRP red, blue trim
+	{"body": "#0070FF", "dark": "#0052C2", "accent": "#D0112B"},   # XRP blue, red trim
+	{"body": "#161C28", "dark": "#0B0F17", "accent": "#D0112B"},   # black, red trim
+]
+const CUSTOMIZATION_FILE := "user://customization.json"
+
 @onready var car_button_group: ButtonGroup = $CarOptions/Car1.button_group
 @onready var circuit_button: Button = $MapPanel/MapOptions/Map1
 @onready var custom_button: Button = $MapPanel/MapOptions/FileSelect
 @onready var custom_info: Label = $MapPanel/MapOptions/FileSelect/Info
-@onready var file_dialog: FileDialog = $FileDialog
+@onready var track_picker: Control = $TrackPicker
 
-var selected_color: Color = Color.AQUA
 
 func _ready():
 	SoundManager.play_select_music()
-	$CarOptions/Car1.pressed.connect(_on_car_pressed.bind(Color.AQUA))
-	$CarOptions/Car2.pressed.connect(_on_car_pressed.bind(Color.RED))
-	$CarOptions/Car3.pressed.connect(_on_car_pressed.bind(Color.GREEN))
+	var cars := $CarOptions.get_children()
+	for i in cars.size():
+		cars[i].pressed.connect(_on_car_pressed.bind(i))
+	# the card for the colour chosen last time
+	var saved := _saved_car()
+	if saved >= 0 and saved < cars.size():
+		cars[saved].button_pressed = true
 	car_button_group.pressed.connect(func(_button): _update_checks())
 	_update_checks()
 
 	if LevelData.level_path != LevelData.DEFAULT_LEVEL_PATH:
 		_show_custom_track(LevelData.level_path)
-	file_dialog.file_selected.connect(_on_custom_track_selected)
-	file_dialog.canceled.connect(_on_custom_track_canceled)
+	track_picker.track_chosen.connect(_on_custom_track_selected)
+	track_picker.canceled.connect(_on_custom_track_canceled)
 
 func _on_back_button_pressed() -> void:
 	SceneTransition.change_scene("res://Scenes/GameplayScenes/title_screen.tscn")
-	pass #
 
 func _on_confirm_button_pressed() -> void:
 	SceneTransition.change_scene("res://Scenes/GameplayScenes/main.tscn")
-	pass 
 
 func _update_checks() -> void:
 	for car in $CarOptions.get_children():
 		car.get_node("Check").visible = car.button_pressed
 
-func _on_car_pressed(color: Color) -> void:
-	pass
+func _on_car_pressed(index: int) -> void:
+	save_customization(index)
 
 
 func _on_circuit_pressed() -> void:
@@ -42,7 +53,7 @@ func _on_circuit_pressed() -> void:
 	custom_info.text = "Load from Track\nBuilder"
 
 func _on_file_select_pressed() -> void:
-	file_dialog.popup_centered_clamped()
+	track_picker.open()
 
 func _on_custom_track_selected(path: String) -> void:
 	LevelData.level_path = path
@@ -59,8 +70,27 @@ func _show_custom_track(path: String) -> void:
 	custom_info.text = path.get_file().get_basename()
 
 
-func save_customization():
-	var save_data = { "car_color": selected_color.to_html() } # e.g. "#00ffff"
-	var file = FileAccess.open("user://customization.json", FileAccess.WRITE)
+# Saves the chosen kart colour for Player.cs (car_color is the body, as before)
+func save_customization(index: int) -> void:
+	var colors: Dictionary = KART_COLORS[index]
+	var save_data = {
+		"car": index,
+		"car_color": colors["body"],
+		"car_color_dark": colors["dark"],
+		"car_accent": colors["accent"],
+	}
+	var file = FileAccess.open(CUSTOMIZATION_FILE, FileAccess.WRITE)
+	if file == null:
+		return
 	file.store_string(JSON.stringify(save_data))
 	file.close()
+
+
+# Which card was chosen last time, or -1 if none was saved yet
+func _saved_car() -> int:
+	if not FileAccess.file_exists(CUSTOMIZATION_FILE):
+		return -1
+	var data = JSON.parse_string(FileAccess.get_file_as_string(CUSTOMIZATION_FILE))
+	if data is Dictionary and data.has("car"):
+		return int(data["car"])
+	return -1

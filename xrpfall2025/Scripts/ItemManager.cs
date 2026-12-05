@@ -21,11 +21,13 @@ public partial class ItemManager : Node
 	private Path3D trackPath = null;
 
 	//boxes in each row, spread evenly across the road
-	[Export] private int itemsPerRow = 4;
+	[Export] private int itemsPerRow = 3;
 	//how far past the finish line the first row sits, in road widths
 	private const float ROWPASTLINE = 0.5f;
 	//how much of the road's width a row covers (1 = edge to edge)
 	private const float ROWSPREAD = 0.7f;
+	//false = no item boxes on the track
+	private const bool SPAWNITEMS = true;
 
 	// Called when the node enters the scene tree for the first time.
 	public override void _Ready()
@@ -61,6 +63,8 @@ public partial class ItemManager : Node
 	/// up to a collision event with each item spawned </param>
 	public void GenerateItems(List<Car> cars)
 	{
+		if (!SPAWNITEMS) return;
+
 		Curve3D curve = trackPath.Curve;
 		float length = curve.GetBakedLength();
 		//the track is scaled up after it's built, so world distances are converted

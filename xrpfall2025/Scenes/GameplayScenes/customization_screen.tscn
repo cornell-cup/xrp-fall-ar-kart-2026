@@ -8,6 +8,7 @@
 [ext_resource type="Texture2D" uid="uid://bjq5o8nfx4eo7" path="res://Assets/ar_kart_ui/icons/round_button_back@2x.png" id="6_back"]
 [ext_resource type="FontVariation" uid="uid://d37faedn21306" path="res://UI/rubik_black.tres" id="7_black"]
 [ext_resource type="PackedScene" path="res://Scenes/Prefabs/status_bar.tscn" id="9_statusbar"]
+[ext_resource type="PackedScene" path="res://Scenes/Prefabs/track_picker_popup.tscn" id="10_picker"]
 [ext_resource type="Script" uid="uid://op70qnfkwf5d" path="res://Scripts/hover_button.gd" id="hover_button"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_none"]
@@ -46,9 +47,9 @@ corner_radius_bottom_left = 36
 corner_detail = 20
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_aqua"]
-bg_color = Color(0.243, 0.835, 0.851, 1)
+bg_color = Color(0.816, 0.067, 0.169, 1)
 border_width_bottom = 8
-border_color = Color(0.157, 0.667, 0.69, 1)
+border_color = Color(0.557, 0.039, 0.11, 1)
 corner_radius_top_left = 128
 corner_radius_top_right = 128
 corner_radius_bottom_right = 128
@@ -66,9 +67,9 @@ corner_radius_bottom_left = 32
 corner_detail = 20
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_red"]
-bg_color = Color(0.878, 0.118, 0.22, 1)
+bg_color = Color(0, 0.439, 1, 1)
 border_width_bottom = 8
-border_color = Color(0.557, 0.039, 0.11, 1)
+border_color = Color(0, 0.322, 0.761, 1)
 corner_radius_top_left = 128
 corner_radius_top_right = 128
 corner_radius_bottom_right = 128
@@ -76,9 +77,9 @@ corner_radius_bottom_left = 128
 corner_detail = 20
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_green"]
-bg_color = Color(0.475, 0.808, 0.29, 1)
+bg_color = Color(0.086, 0.11, 0.157, 1)
 border_width_bottom = 8
-border_color = Color(0.29, 0.62, 0.169, 1)
+border_color = Color(0.043, 0.059, 0.09, 1)
 corner_radius_top_left = 128
 corner_radius_top_right = 128
 corner_radius_bottom_right = 128
@@ -154,8 +155,6 @@ corner_radius_top_left = 18
 corner_radius_top_right = 18
 corner_radius_bottom_right = 18
 corner_radius_bottom_left = 18
-
-[sub_resource type="Theme" id="Theme_dialog"]
 
 [node name="CustomizationScreen" type="Control"]
 texture_filter = 4
@@ -245,7 +244,7 @@ offset_bottom = 420.0
 theme_type_variation = &"DarkLabel"
 theme_override_fonts/font = ExtResource("7_black")
 theme_override_font_sizes/font_size = 60
-text = "AQUA"
+text = "RED"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -297,7 +296,7 @@ offset_bottom = 420.0
 theme_type_variation = &"DarkLabel"
 theme_override_fonts/font = ExtResource("7_black")
 theme_override_font_sizes/font_size = 60
-text = "RED"
+text = "BLUE"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -350,7 +349,7 @@ offset_bottom = 420.0
 theme_type_variation = &"DarkLabel"
 theme_override_fonts/font = ExtResource("7_black")
 theme_override_font_sizes/font_size = 60
-text = "GREEN"
+text = "BLACK"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -496,14 +495,6 @@ text = "Load from Track
 Builder"
 text_overrun_behavior = 3
 
-[node name="FileDialog" type="FileDialog" parent="."]
-title = "Open a File"
-size = Vector2i(900, 520)
-theme = SubResource("Theme_dialog")
-ok_button_text = "Open"
-file_mode = 0
-filters = PackedStringArray("*.tscn;text/tscn")
-
 [node name="StatusBar" parent="." instance=ExtResource("9_statusbar")]
 layout_mode = 1
 anchors_preset = 1
@@ -534,6 +525,9 @@ theme_override_font_sizes/font_size = 92
 text = "RACE!"
 script = ExtResource("hover_button")
 hover_sound = true
+
+[node name="TrackPicker" parent="." instance=ExtResource("10_picker")]
+layout_mode = 1
 
 [connection signal="pressed" from="BackButton" to="." method="_on_back_button_pressed"]
 [connection signal="pressed" from="MapPanel/MapOptions/Map1" to="." method="_on_circuit_pressed"]

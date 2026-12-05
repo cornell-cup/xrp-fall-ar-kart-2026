@@ -30,6 +30,7 @@ var all_ready: bool = false
 @onready var retry_button: Button = $Buttons/RetryButton
 @onready var play_offline_button: Button = $Buttons/PlayOfflineButton
 @onready var continue_button: Button = $Buttons/ContinueButton
+@onready var quit_button: TextureButton = $QuitButton
 
 func _ready() -> void:
 	get_window().mode = Window.MODE_FULLSCREEN
@@ -37,6 +38,7 @@ func _ready() -> void:
 	retry_button.pressed.connect(_on_retry_pressed)
 	play_offline_button.pressed.connect(_on_play_offline_pressed)
 	continue_button.pressed.connect(_on_continue_pressed)
+	quit_button.pressed.connect(_on_quit_pressed)
 	_show_connecting()
 
 
@@ -130,6 +132,13 @@ func _check_all_ready() -> void:
 func _on_continue_pressed() -> void:
 	SoundManager.slow_next_crossfade(MUSIC_CROSSFADE_S)
 	SceneTransition.change_scene(TITLE_SCENE)
+
+
+# Same as the title screen's quit: let the back sound play, then close (stopping fusion too)
+func _on_quit_pressed() -> void:
+	quit_button.disabled = true
+	await get_tree().create_timer(SoundManager.back_sfx.get_length()).timeout
+	NetworkReceiver.quit_game()
 
 
 func _set_heading(text: String, color: Color, sub: String) -> void:

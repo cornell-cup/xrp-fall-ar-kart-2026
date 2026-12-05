@@ -129,7 +129,7 @@ public partial class Item : Node
 			foreach(Car c in cars)
 			{
 				//check for if this item has overlapped with the player.
-				if (AABB.Intersects(/*player*/c.AABB))
+				if (c.Touches(cylinder))
 				{
 					//GD.Print("I'm Colliding!");
 					//invoke event

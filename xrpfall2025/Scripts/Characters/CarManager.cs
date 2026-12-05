@@ -11,6 +11,8 @@ public partial class CarManager : Node
 	private int numberOfEnemies = 0;
 	private const int TOTALCARS = 3;
 	private int numberOfPlayers = 1;
+	//false = race without the AI karts (only the player's kart is spawned)
+	private const bool SPAWNENEMIES = true;
 	//starting grid spacing: how far apart karts are side to side, and how far back each row is
 	//Karts are real size (5.7 x 11.4 units on the 22 unit wide road), so the side slots
 	//stay inside the lane and each row starts a kart length plus a gap behind
@@ -109,7 +111,7 @@ public partial class CarManager : Node
 	/// <param name="totalCheckpoints">How many checkpoints exist on the current track</param>
 	public void Init(Vector3 startingPosition, Path3D track, int totalCheckpoints)
 	{
-		numberOfEnemies = TOTALCARS - numberOfPlayers;
+		numberOfEnemies = SPAWNENEMIES ? TOTALCARS - numberOfPlayers : 0;
 
 		//direction the track runs out of the start line, flattened onto the floor
 		Vector3 forward = track.ToGlobal(track.Curve.GetPointPosition(1)) - track.ToGlobal(track.Curve.GetPointPosition(0));
