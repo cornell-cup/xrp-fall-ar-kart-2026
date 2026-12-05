@@ -4,7 +4,7 @@ This repo contains the code for AR Kart Racing: the interactive racing game inte
 
 ### Start: September 9, 2025
 
-# People
+# Contributors
 ## Cornell Cup Robotics
 - Rishi Yennu
 - Lalo Esparza
@@ -16,7 +16,7 @@ This repo contains the code for AR Kart Racing: the interactive racing game inte
 - Max Horton
 - Jamie Zheng
 
-### Technical
+# Technical
 - Engine: Godot
 - Languages: C#, GDScript, Python
 
