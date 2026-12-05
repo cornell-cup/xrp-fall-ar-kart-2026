@@ -10,7 +10,7 @@ _data = {
 point_count = 8
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_road"]
-albedo_color = Color(0.72, 0.72, 0.72, 1)
+albedo_color = Color(0.165, 0.196, 0.259, 1)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_edge"]
 albedo_color = Color(1, 1, 1, 1)

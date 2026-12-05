@@ -8,7 +8,7 @@
 [ext_resource type="Texture2D" uid="uid://bjq5o8nfx4eo7" path="res://Assets/ar_kart_ui/icons/round_button_back@2x.png" id="6_back"]
 [ext_resource type="FontVariation" uid="uid://d37faedn21306" path="res://UI/rubik_black.tres" id="7_black"]
 [ext_resource type="PackedScene" path="res://Scenes/Prefabs/status_bar.tscn" id="9_statusbar"]
-[ext_resource type="PackedScene" path="res://Scenes/Prefabs/track_picker_popup.tscn" id="10_picker"]
+[ext_resource type="PackedScene" uid="uid://bqhhm4mo1m6ox" path="res://Scenes/Prefabs/track_picker_popup.tscn" id="10_picker"]
 [ext_resource type="Script" uid="uid://op70qnfkwf5d" path="res://Scripts/hover_button.gd" id="hover_button"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_none"]

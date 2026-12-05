@@ -182,7 +182,6 @@ func _draw() -> void:
 		var road_w := maxf(_half_width * 2.0 * _scale, min_road_width)
 		_draw_round_line(_track_map, LIGHT_GREY, road_w + 6.0)   # white-grey outline
 		_draw_round_line(_track_map, ROAD, road_w)               # road
-		_draw_dashes(_track_map, maxf(road_w * 0.12, 1.5), road_w * 0.6)
 		_draw_start_line(road_w)
 
 

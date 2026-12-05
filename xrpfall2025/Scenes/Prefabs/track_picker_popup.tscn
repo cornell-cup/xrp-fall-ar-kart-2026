@@ -1,6 +1,6 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=8 format=3 uid="uid://bqhhm4mo1m6ox"]
 
-[ext_resource type="Script" path="res://Scripts/track_picker_popup.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://sgg53delvt4r" path="res://Scripts/track_picker_popup.gd" id="1_script"]
 [ext_resource type="Theme" uid="uid://dtpq031k23ppy" path="res://Assets/ar_kart_ui/godot/ar_kart_theme.tres" id="2_theme"]
 [ext_resource type="FontVariation" uid="uid://d37faedn21306" path="res://UI/rubik_black.tres" id="3_black"]
 [ext_resource type="FontFile" uid="uid://dkrwwpti7xy33" path="res://Assets/ar_kart_ui/fonts/Rubik.ttf" id="4_rubik"]
@@ -122,4 +122,89 @@ theme_type_variation = &"BlueButton"
 theme_override_fonts/font = ExtResource("3_black")
 theme_override_font_sizes/font_size = 42
 text = "CANCEL"
+script = ExtResource("5_hover")
+
+[node name="Confirm" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Dim" type="ColorRect" parent="Confirm"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.043, 0.059, 0.09, 0.55)
+
+[node name="Card" type="PanelContainer" parent="Confirm"]
+custom_minimum_size = Vector2(640, 0)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -320.0
+offset_top = -170.0
+offset_right = 320.0
+offset_bottom = 170.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="Column" type="VBoxContainer" parent="Confirm/Card"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Title" type="Label" parent="Confirm/Card/Column"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("3_black")
+theme_override_font_sizes/font_size = 48
+text = "DELETE TRACK?"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Details" type="Label" parent="Confirm/Card/Column"]
+custom_minimum_size = Vector2(520, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.867, 0.89, 0.925, 1)
+theme_override_fonts/font = SubResource("FontVariation_semibold")
+theme_override_font_sizes/font_size = 28
+text = "\"Track\" will be gone for good."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Gap" type="Control" parent="Confirm/Card/Column"]
+custom_minimum_size = Vector2(0, 6)
+layout_mode = 2
+
+[node name="ButtonRow" type="HBoxContainer" parent="Confirm/Card/Column"]
+layout_mode = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="KeepButton" type="Button" parent="Confirm/Card/Column/ButtonRow" groups=["back_sfx"]]
+custom_minimum_size = Vector2(240, 90)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_type_variation = &"WhiteButton"
+theme_override_fonts/font = ExtResource("3_black")
+theme_override_font_sizes/font_size = 40
+text = "KEEP"
+script = ExtResource("5_hover")
+
+[node name="DeleteButton" type="Button" parent="Confirm/Card/Column/ButtonRow" groups=["race_sfx"]]
+custom_minimum_size = Vector2(240, 90)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("3_black")
+theme_override_font_sizes/font_size = 40
+text = "DELETE"
 script = ExtResource("5_hover")

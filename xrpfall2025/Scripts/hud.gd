@@ -292,7 +292,7 @@ func update_item_icon(item_type: String) -> void:
 # Pause Menu
 
 func _input(event):
-	if event.is_action_pressed("ui_cancel"):  # Default Escape key
+	if event.is_action_pressed("ui_cancel") && !countdown_active:  # Default Escape key
 		if get_tree().paused:
 			_resume_game()
 		else:

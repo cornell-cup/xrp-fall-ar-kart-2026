@@ -33,6 +33,7 @@ func _ready():
 		_show_custom_track(LevelData.level_path)
 	track_picker.track_chosen.connect(_on_custom_track_selected)
 	track_picker.canceled.connect(_on_custom_track_canceled)
+	track_picker.track_deleted.connect(_on_custom_track_deleted)
 
 func _on_back_button_pressed() -> void:
 	SceneTransition.change_scene("res://Scenes/GameplayScenes/title_screen.tscn")
@@ -64,6 +65,12 @@ func _on_custom_track_canceled() -> void:
 		circuit_button.button_pressed = true
 	else:
 		custom_button.button_pressed = true
+
+# The track chosen for the race was deleted: back to the built-in circuit
+func _on_custom_track_deleted(path: String) -> void:
+	if LevelData.level_path == path:
+		_on_circuit_pressed()
+		circuit_button.button_pressed = true
 
 func _show_custom_track(path: String) -> void:
 	custom_button.button_pressed = true
