@@ -10,6 +10,9 @@ extends Control
 # Free play only: show the timer at the top. The Track Builder turns it off and
 # puts its START BUILDING button there instead
 @export var show_timer := true
+# The Track Builder plays Ghost Trials (the calm pause / loading music) instead
+# of a race song, and keeps it playing through the pause menu
+@export var calm_music := false
 # Free play's timer font size (the race timer's is 48)
 const FREE_PLAY_TIMER_SIZE := 100
 
@@ -276,7 +279,10 @@ func _end_countdown():
 	lap_start_time = 0.0
 	current_lap = player_node.Lap
 	stopwatch_running = true
-	SoundManager.play_race_music()
+	if calm_music:
+		SoundManager.play_calm_music()
+	else:
+		SoundManager.play_race_music()
 	
 	emit_signal("countdown_finished")
 
@@ -302,14 +308,16 @@ func _pause_game():
 	get_tree().paused = true
 	pause_menu.visible = true
 	SoundManager.play_click()
-	SoundManager.pause_race_music()
+	if not calm_music:
+		SoundManager.pause_race_music()
 
 # Resume the game
 func _resume_game():
 	get_tree().paused = false
 	pause_menu.visible = false
 	SoundManager.play_back()
-	SoundManager.resume_race_music()
+	if not calm_music:
+		SoundManager.resume_race_music()
 	
 
 func _on_resume_button_pressed() -> void:

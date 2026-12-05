@@ -213,6 +213,10 @@ func play_menu_music() -> void:
 func play_loading_music() -> void:
 	_play_music(pause_music)
 
+# Ghost Trials on its own, e.g. while building a track
+func play_calm_music() -> void:
+	_play_music(pause_music)
+
 func play_select_music() -> void:
 	_play_music(select_music)
 

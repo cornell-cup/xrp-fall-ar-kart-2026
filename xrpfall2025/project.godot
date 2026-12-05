@@ -22,10 +22,6 @@ LevelData="*res://Scripts/level_data.gd"
 SoundManager="*res://Scripts/sound_manager.gd"
 SceneTransition="*res://Scripts/scene_transition.gd"
 
-[debug_draw_3d]
-
-settings/addon_root_folder="res://addons/debug_draw_3d"
-
 [display]
 
 window/size/viewport_width=1920

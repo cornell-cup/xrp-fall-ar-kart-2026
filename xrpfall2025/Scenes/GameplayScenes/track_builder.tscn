@@ -113,6 +113,7 @@ shadow_enabled = true
 [node name="HUD" parent="CanvasLayer" instance=ExtResource("3_g0xv6")]
 free_play = true
 show_timer = false
+calm_music = true
 
 [node name="BuildButton" type="Button" parent="CanvasLayer" groups=["race_sfx"]]
 visible = false
