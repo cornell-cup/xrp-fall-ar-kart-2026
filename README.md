@@ -1,6 +1,6 @@
 # AR Kart Racing
 
-This repo contains the code for AR Kart Racing: the interactive racing game integrated with an XRP robot kart attached to a camera for an immersive AR experience!
+This repository contains the code for AR Kart Racing: the interactive racing game integrated with an XRP robot kart attached to a camera for an immersive AR experience!
 
 ### Start: September 9, 2025
 
