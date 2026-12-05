@@ -46,7 +46,8 @@ Usage:
     python Scripts/twin_replay.py RUN --resync 3
     python Scripts/twin_replay.py RUN --metrics                  # numbers only
     python Scripts/twin_replay.py RUN --export overlay.mp4       # render to a video
-    python Scripts/twin_replay.py RUN --fit STEER_RATIO,SPEED_RESPONSE,XRP_MAX_RPM --resync 3 --save
+    python Scripts/twin_replay.py RUN --fit STEER_RATIO_LEFT,STEER_RATIO_RIGHT,SERVO_CENTER_DEG --resync 3 --save
+    python Scripts/twin_replay.py RUN --fit TURN_SLIP,WHEEL_RADIUS --save     # re-runs the EKF: slower
     python Scripts/twin_replay.py RUN --from-run                 # start from the run's own settings
 
 Keys:
@@ -83,9 +84,9 @@ def import_fusion(fusion_dir):
             break
     else:
         raise SystemExit("Can't find fusion_core.py (looked in {}); give --fusion-dir".format(", ".join(candidates)))
-    global car_model,fusion_core
+    global car_model, fusion_core
     import car_model
-    import xrpfall2025.Scripts.fusion_core as fusion_core
+    import fusion_core
 
 
 # ============================================================
@@ -93,9 +94,13 @@ def import_fusion(fusion_dir):
 # ============================================================
 # name -> (low, high, scale); scale: "lin", "log", "sign" (+1/-1) or "bool"
 MODEL_SETTINGS = {
+    "WHEEL_RADIUS":   (0.030, 0.050, "lin"),
     "WHEELBASE":      (0.08, 0.25, "lin"),
-    "STEER_RATIO":    (0.1, 1.0, "lin"),
+    "STEER_RATIO_LEFT":  (0.1, 1.0, "lin"),
+    "STEER_RATIO_RIGHT": (0.1, 1.0, "lin"),
     "STEER_SIGN":     (-1, 1, "sign"),
+    "SERVO_CENTER_DEG": (60.0, 120.0, "lin"),
+    "TURN_SLIP":      (0.0, 1.5, "lin"),
     "SPEED_RESPONSE": (1.0, 40.0, "log"),
     "XRP_MAX_RPM":    (50.0, 250.0, "lin"),
 }
@@ -114,6 +119,7 @@ EKF_SETTINGS = {
     "TAG_NOISE_REF_M":     (0.2, 2.0, "lin"),
     "CAMERA_NIS_GATE":     (1.0, 1000.0, "log"),
     "APPLY_CAMERA_CORRECTION": (0, 1, "bool"),
+    "TAG_RERUN":           (0, 1, "bool"),
 }
 SLIDER_STEPS = 1000
 
@@ -254,6 +260,9 @@ class Twin:
         j = np.maximum(np.searchsorted(ekf.in_t, ts, side="right") - 1, 0)
         thr, servo = ekf.in_thr[j], ekf.in_servo[j]
         states = np.empty((len(ts), 4))
+        # how much faster the wheels (encoders) turn than the kart moves (turn slip)
+        self.wheel_factor = np.array([car_model.wheel_speed_factor(car_model.turn_per_metre(math.radians(sv), P), P)
+                                      for sv in servo])
         resyncs = []
         st = tuple(ekf.state[ekf.index(t0)])
         next_resync = t0 + resync_s if resync_s > 0 else math.inf
@@ -309,10 +318,12 @@ def horizon_ends(times, resyncs, t_end):
 
 def metrics(rec, ekf, twin):
     m = {}
-    # twin speed vs the encoders
+    # twin speed vs the encoders (as wheel speed, which is what the encoders
+    # measure: faster than the kart in turns, see TURN_SLIP)
     sel = (ekf.enc_t >= twin.ts[0]) & (ekf.enc_t <= twin.ts[-1])
     if sel.any():
-        err = twin.states[twin.idx(ekf.enc_t[sel]), 3] - ekf.enc_v[sel]
+        i = twin.idx(ekf.enc_t[sel])
+        err = twin.states[i, 3] * twin.wheel_factor[i] - ekf.enc_v[sel]
         m["speed_rms"] = float(np.sqrt(np.mean(err ** 2)))
     # twin heading vs the EKF (which follows the IMU), every ~50 ms
     sel = np.where((ekf.t >= twin.ts[0]) & (ekf.t <= twin.ts[-1]))[0][::5]
@@ -379,22 +390,41 @@ def print_metrics(m):
 # ============================================================
 # Fitting the model
 # ============================================================
-def fit(rec, ekf, cfg, names, resync_s, max_evals=500):
+# Settings that change how the EKF reads the encoders, not only the twin: fitting
+# these re-runs the EKF each time, and the EKF's own error vs the tags counts too
+EKF_COUPLED = {"WHEEL_RADIUS", "TURN_SLIP"}
+
+
+def fit(rec, ekf, cfg, names, resync_s, max_evals=None):
     """Pattern search over the named model settings (in MODEL_SETTINGS) for the
     twin that best matches: speed vs the encoders, heading vs the IMU/EKF,
     position vs the tags, each relative to a typical size (5 cm/s, 5 deg, 5 cm).
-    The EKF is kept as it is (it's mostly the encoders and IMU anyway)."""
+    The EKF is kept as it is (it's mostly the encoders and IMU anyway), except
+    when fitting WHEEL_RADIUS or TURN_SLIP: those change the EKF's encoder
+    readings, so it's re-run for each try (slower: about a second each), and
+    its position vs the tags is added to the cost."""
     for n in names:
         if n not in MODEL_SETTINGS or MODEL_SETTINGS[n][2] in ("sign", "bool"):
             raise SystemExit("Can fit: {}".format(", ".join(k for k, v in MODEL_SETTINGS.items() if v[2] in ("lin", "log"))))
     if resync_s <= 0:
         print("[Fit] Without --resync the whole run is one stretch, which fits poorly; try --resync 3")
 
-    def cost(c):
-        m = metrics(rec, ekf, Twin(ekf, fusion_core.model_params(c), resync_s))
-        return ((m.get("speed_rms", 0) / 0.05) ** 2 + (m.get("head_rms", 0) / math.radians(5)) ** 2
-                + (m.get("pos_rms", 0) / 0.05) ** 2)
+    rerun = bool(EKF_COUPLED & set(names))
+    if rerun:
+        print("[Fit] {} change the EKF too: re-running it for each try (about a second each)".format(
+            ", ".join(sorted(EKF_COUPLED & set(names)))))
 
+    def cost(c):
+        e = EkfRun(rec, c) if rerun else ekf
+        m = metrics(rec, e, Twin(e, fusion_core.model_params(c), resync_s))
+        total = ((m.get("speed_rms", 0) / 0.05) ** 2 + (m.get("head_rms", 0) / math.radians(5)) ** 2
+                 + (m.get("pos_rms", 0) / 0.05) ** 2)
+        if rerun:
+            total += (m.get("ekf_pos_rms", 0) / 0.05) ** 2
+        return total
+
+    if max_evals is None:
+        max_evals = 250 * len(names)   # enough to settle; more settings need more tries
     cfg = dict(cfg)
     best, evals = cost(cfg), 1
     show = lambda c: ", ".join("{}={}".format(n, fmt_value(c[n])) for n in names)
@@ -571,21 +601,28 @@ def load_settings(rec, params_path, from_run):
         if changed:
             print("[Twin] From {} (different from the recording): {}".format(
                 params_path, ", ".join("{}={}".format(k, fmt_value(v)) for k, v in changed.items())))
+    # left / right steering not set (older recordings and settings files): both = STEER_RATIO
+    for k in ("STEER_RATIO_LEFT", "STEER_RATIO_RIGHT"):
+        if cfg.get(k) is None:
+            cfg[k] = cfg["STEER_RATIO"]
     return cfg
 
 
 def save_settings(path, cfg, rec_cfg):
+    # the sliders' settings, plus anything else changed from the recording (e.g. added by hand)
+    keys = TUNABLE + [k for k in cfg if k not in TUNABLE and rec_cfg is not None and k in rec_cfg
+                      and rec_cfg[k] != cfg[k]]
     with open(path, "w") as f:
-        json.dump({k: cfg[k] for k in TUNABLE}, f, indent=2)
+        json.dump({k: cfg[k] for k in keys}, f, indent=2)
     lines = []
-    for k in TUNABLE:
+    for k in keys:
         if rec_cfg is None or rec_cfg.get(k) != cfg[k]:
             v = cfg[k]
             lines.append("{} = {}".format(k, repr(v) if isinstance(v, bool) else fmt_value(v)))
     txt = os.path.splitext(path)[0] + "_for_laptop_fusion.txt"
     with open(txt, "w") as f:
         f.write("# Settings changed from the recording, for laptop_fusion.py\n")
-        f.write("# (STEER_RATIO replaces the line computing it from FULL_LOCK_TURN_DIAMETER_M;\n")
+        f.write("# (STEER_RATIO_LEFT / STEER_RATIO_RIGHT replace the '= STEER_RATIO' lines;\n")
         f.write("#  XRP_MAX_RPM must still match MAX_DRIVE_RPM on the XRP: if the fit moved it,\n")
         f.write("#  the kart's real top speed differs from what that setting implies)\n")
         f.write("\n".join(lines) + "\n")
@@ -878,7 +915,7 @@ def main():
     ap.add_argument("--delay", type=float, default=None, help="overhead camera delay, s (default: the run's)")
     ap.add_argument("--metrics", action="store_true", help="print the numbers and exit")
     ap.add_argument("--export", help="render the overlay to this video file and exit")
-    ap.add_argument("--fit", help="comma-separated model settings to fit, e.g. STEER_RATIO,SPEED_RESPONSE,XRP_MAX_RPM")
+    ap.add_argument("--fit", help="comma-separated model settings to fit, e.g. STEER_RATIO_LEFT,STEER_RATIO_RIGHT,SERVO_CENTER_DEG")
     ap.add_argument("--save", action="store_true", help="save the settings (after --fit) to --params")
     args = ap.parse_args()
 

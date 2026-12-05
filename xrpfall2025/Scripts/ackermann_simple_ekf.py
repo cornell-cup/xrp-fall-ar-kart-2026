@@ -61,6 +61,8 @@ class ackermann_simple_ekf:
                  initial_x=0.0, initial_y=0.0, initial_theta=math.pi / 2, initial_v=0.0,
                  initial_pwm=0.0, initial_servo_angle=math.pi / 2,
                  beta=10.0, alpha=3.5, lpf_alpha=0.025, steer_sign=1.0, steer_ratio=1.0,
+                 servo_center_deg=90.0, turn_slip=0.0, steer_ratio_left=None, steer_ratio_right=None,
+                 diff_gain=0.0,
                  speed_scaled_noise=True):
         """
         wheel_radius, distance_between_wheels (rear track), L (wheelbase): metres
@@ -85,6 +87,14 @@ class ackermann_simple_ekf:
             -1 if it turns it counter-clockwise
         steer_ratio: front-wheel angle per servo angle (from 90°), e.g. from the
             measured turning circle: atan(L / radius) / servo angle at full lock
+        servo_center_deg: the servo angle (degrees) at which the kart actually
+            drives straight; 90 unless the steering is trimmed off-centre
+        steer_ratio_left, steer_ratio_right: steer_ratio separately for left
+            (counter-clockwise) and right turns; None = steer_ratio
+        diff_gain: the XRP's electronic differential (DIFF_GAIN), 0 = none
+        turn_slip: 0..1, how much the rear wheels slip in turns (they're driven
+            at the same speed, so the inner one slips): the encoders then read
+            faster than the kart moves (car_model.wheel_speed_factor)
         speed_scaled_noise: scale the position and heading process noise by
             |v| / top speed (see above). False = per second whatever the speed
         """
@@ -121,7 +131,10 @@ class ackermann_simple_ekf:
         self._lastPredictedTime = None
 
         # The motion model's parameters, for car_model
-        self._model = car_model.params(L, steer_ratio, steer_sign, beta, alpha)
+        self._model = car_model.params(L, steer_ratio, steer_sign, beta, alpha, servo_center_deg,
+                                       track=distance_between_wheels, turn_slip=turn_slip,
+                                       steer_ratio_left=steer_ratio_left, steer_ratio_right=steer_ratio_right,
+                                       diff_gain=diff_gain)
 
         # Correction
         self._I = np.identity(4)
@@ -151,6 +164,15 @@ class ackermann_simple_ekf:
         values are right, NIS averages to the degrees of freedom (the number of
         values measured). (None, 0) before the first correction."""
         return self._last_nis, self._last_nis_dof
+
+    def get_snapshot(self):
+        """Everything the filter needs to carry on from this moment (state,
+        covariance, input and its clock), to go back to it with set_snapshot()."""
+        return (self._state.copy(), self._P.copy(), self._input.copy(), self._lastPredictedTime)
+
+    def set_snapshot(self, snap):
+        self._state, self._P, self._input = snap[0].copy(), snap[1].copy(), snap[2].copy()
+        self._lastPredictedTime = snap[3]
 
     def _pose(self):
         s = self._state[:, 0]
@@ -232,19 +254,22 @@ class ackermann_simple_ekf:
         d_right = delta_right * 2 * math.pi * self._wheel_radius
         v_e = (d_left + d_right) / 2 / dt
         v = self._state[3, 0]
+        # in a turn the wheels turn faster than the kart moves (turn slip):
+        # the encoders measure f * v
+        k = self._turn_per_metre()
+        f = car_model.wheel_speed_factor(k, self._model)
 
         if self._use_encoder_yaw_rate:
-            k = self._turn_per_metre()
             w_e = (d_right - d_left) / self._distance_between_wheels / dt
             z = np.array([[v_e], [w_e]])
-            h = np.array([[v], [v * k]])
-            H = np.array([[0, 0, 0, 1],
+            h = np.array([[v * f], [v * k]])
+            H = np.array([[0, 0, 0, f],
                           [0, 0, 0, k]])
             Q = np.diag([self._q_speed, self._q_yaw_rate])
         else:
             z = np.array([[v_e]])
-            h = np.array([[v]])
-            H = np.array([[0, 0, 0, 1]])
+            h = np.array([[v * f]])
+            H = np.array([[0, 0, 0, f]])
             Q = np.array([[self._q_speed]])
         return self._update(z, h, H, Q)
 

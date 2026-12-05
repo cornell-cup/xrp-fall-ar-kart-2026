@@ -67,7 +67,7 @@ IMU_MIN_CHANGE_RAD = 0.0005
 JOYSTICK_DEADBAND = 0.05
 
 # Kept low to limit the motors' current draw (brownout protection)
-MAX_DRIVE_RPM = 150
+MAX_DRIVE_RPM = 120
 
 # Throttle ramping (brownout protection) — limits how fast the motor command
 # can change. 10.0 per second means 0->full takes ~100 ms; lower it if the
@@ -87,9 +87,42 @@ LOOP_SLEEP_MS = 1
 ENCODER_PERCENT_OFFSET = 1/0.95 # based on empirical data gathered (the encoders seem to report about 5% less distance than actually traveled)
 
 
-# Servo angle the kart drives straight at, and how far either side full lock is
-STEER_CENTER_DEG = 90.0
-STEER_RANGE_DEG = 60.0
+# Servo angle the kart drives straight at (the joystick centred sends the servo
+# here, and the differential takes it as straight ahead), and how far either
+# side full lock is. Change the centre here only; laptop_fusion.py's
+# SERVO_CENTER_DEG must be set to the same value
+STEER_CENTER_DEG = 100.0
+STEER_RANGE_DEG = 40
+
+# ============================================================
+# Electronic differential
+# ============================================================
+# Both rear wheels used to be driven at the same speed, but in a turn the inner
+# wheel's path is shorter than the outer one's, so one of them had to slip (the
+# encoders read ~20% fast at full lock). Each wheel is now driven at the speed
+# its own path needs, like a car's differential:
+#     left  = speed * (1 - DIFF_GAIN * CAR_WIDTH / 2 * k)
+#     right = speed * (1 + DIFF_GAIN * CAR_WIDTH / 2 * k)
+# k = how sharply the kart is turning (1 / turn radius at the middle of the rear
+# axle, + = left), from the servo angle: its offset from the angle the kart
+# drives straight at, times the steering ratio (front-wheel angle per servo
+# angle), which comes from the turning circle measured at full lock. The middle
+# of the axle still moves at the throttle's speed; only the split between the
+# wheels changes. If the outer wheel would need more than MAX_DRIVE_RPM, both
+# are scaled down together, keeping the split
+# DIFF_GAIN: 0 = off (both wheels the same, as before); 1 = full differential.
+# Keep DIFF_GAIN the same as laptop_fusion.py's (its model needs to know the
+# outer wheel's limit slows the kart in sharp full-throttle turns)
+DIFF_GAIN = 1.0
+WHEELBASE = 0.13643          # m, rear axle to front axle
+CAR_WIDTH = 0.11928          # m, between the two rear wheels
+SERVO_CENTER_DEG = STEER_CENTER_DEG   # straight ahead (set above)
+# The turning circle measured at full lock: the diameter the middle of the rear
+# axle drove, with the servo this far from SERVO_CENTER_DEG
+FULL_LOCK_TURN_DIAMETER_M = 0.5461
+FULL_LOCK_SERVO_DEG = 60.0
+STEER_RATIO = math.atan(WHEELBASE / (FULL_LOCK_TURN_DIAMETER_M / 2)) / math.radians(FULL_LOCK_SERVO_DEG)
+STEER_SIGN = 1.0             # +1: a servo angle below the centre turns the kart right
 
 # Steering ramping (brownout protection) — limits how fast the servo is told
 # to move, since a servo snapping across its range draws a burst of current.
@@ -367,6 +400,22 @@ def clamp(v, lo, hi):
     if v > hi:
         return hi
     return v
+
+
+def wheel_rpms(throttle, servo_deg):
+    """(left, right) wheel speeds in RPM for this throttle (-1..1) and servo
+    angle, with the electronic differential (see DIFF_GAIN)."""
+    rpm = clamp(throttle, -1.0, 1.0) * MAX_DRIVE_RPM
+    off = math.radians(servo_deg - SERVO_CENTER_DEG)
+    wheel = clamp(STEER_RATIO * off, -1.39, 1.39)    # front-wheel angle, kept short of 80 deg
+    k = STEER_SIGN * math.tan(wheel) / WHEELBASE       # curvature, + = turning left
+    a = clamp(DIFF_GAIN * CAR_WIDTH / 2 * k, -0.9, 0.9)
+    left, right = rpm * (1 - a), rpm * (1 + a)
+    top = max(abs(left), abs(right))
+    if top > MAX_DRIVE_RPM:
+        left *= MAX_DRIVE_RPM / top
+        right *= MAX_DRIVE_RPM / top
+    return left, right
 
 
 def imu_heading_rad():
@@ -679,8 +728,8 @@ def create_sockets():
 # ============================================================
 _log_init()
 _init_battery_sense()
-log_info("BOOT", "starting xrp_raw_sensors.py (MAX_RPM={}, ramp={}/s up {}/s down, steer {} deg/s, encoders {} Hz, IMU {} Hz)".format(
-    MAX_DRIVE_RPM, THROTTLE_RAMP_PER_SEC, THROTTLE_RAMP_DOWN_PER_SEC, STEER_RAMP_DEG_PER_SEC, ENC_RATE_HZ, IMU_RATE_HZ))
+log_info("BOOT", "starting xrp_raw_sensors.py (MAX_RPM={}, ramp={}/s up {}/s down, steer {} deg/s, encoders {} Hz, IMU {} Hz, differential {})".format(
+    MAX_DRIVE_RPM, THROTTLE_RAMP_PER_SEC, THROTTLE_RAMP_DOWN_PER_SEC, STEER_RAMP_DEG_PER_SEC, ENC_RATE_HZ, IMU_RATE_HZ, DIFF_GAIN))
 log_info("BOOT", "reset cause={} battery={} previous run {}".format(
     reset_cause_name(), battery_str() + " (" + battery_source + ")",
     "unknown (no log)" if _previous_clean is None else
@@ -1012,9 +1061,10 @@ def main():
             if abs(applied_throttle) < JOYSTICK_DEADBAND:
                 stop_drive()
             else:
-                target_rpm = clamp(applied_throttle, -1.0, 1.0) * MAX_DRIVE_RPM
-                motor_three.set_speed(target_rpm)
-                motor_four.set_speed(target_rpm)
+                # each rear wheel at the speed its path through the turn needs
+                rpm_l, rpm_r = wheel_rpms(applied_throttle, applied_steer)
+                motor_three.set_speed(rpm_l)    # left (total_l)
+                motor_four.set_speed(rpm_r)     # right (total_r)
 
             steer_norm = max(-1.0, min(1.0, joy_x))
             steer_angle = STEER_CENTER_DEG + steer_norm * STEER_RANGE_DEG

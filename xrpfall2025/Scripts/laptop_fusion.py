@@ -77,7 +77,14 @@ import numpy as np
 import cv2
 from pupil_apriltags import Detector
 
-import fusion_core as fusion_core
+# fusion_core.py (with car_model.py and ackermann_simple_ekf.py beside it) is found
+# by where it is, not by package name, so this runs whatever folder it's started
+# from: next to this file, or in its Scripts folder
+_here = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
+for _d in (_here, os.path.join(_here, "Scripts")):
+    if os.path.exists(os.path.join(_d, "fusion_core.py")) and _d not in sys.path:
+        sys.path.insert(0, _d)
+import fusion_core
 
 """
 laptop_fusion.py
@@ -169,7 +176,7 @@ PRINT_EVERY_S = 2.0
 VIDEO_MAX_FPS = 30
 
 # fx, fy, cx, cy - for the camera's wide mode 
-Camera_params = [558.546, 561.275, 368.271, 264.430]
+Camera_params = [550.211, 548.004, 635.814, 359.188]
 # Side length of the tags' black square in metres (all the tags are printed this size)
 TAG_SIZE = 0.08576
 
@@ -203,8 +210,8 @@ TAG_LABELS = {
 
 # Frame dimensions used by the AR side. Send the actual capture size
 # so Godot can convert tag corners (in pixel coords) to backdrop coords.
-FRAME_W_DEFAULT = 640
-FRAME_H_DEFAULT = 480
+FRAME_W_DEFAULT = 1280
+FRAME_H_DEFAULT = 720
 
 # ============================================================
 # Frame transforms (from pi_detect_aprilTag.py)
@@ -432,7 +439,7 @@ TAG_WORLD = {
 # ============================================================
 # EKF
 # ============================================================
-WHEEL_RADIUS = 0.04176   # meters (wheel diameter / 2)
+WHEEL_RADIUS = 0.037   # meters (wheel diameter / 2)
 CAR_WIDTH  = 0.11928   # meters between the two driven wheels (measured)
 # Distance between the front and rear axles, in metres (the EKF's L, measured)
 WHEELBASE = 0.13643
@@ -452,16 +459,41 @@ OUTPUT_POINT_AHEAD_OF_REAR_AXLE_M = TAG_POINT_AHEAD_OF_REAR_AXLE_M
 # diameter of the circle the middle of the rear axle drove. The front wheels'
 # effective angle at full lock is atan(WHEELBASE / radius), and the ratio is
 # that over the servo's angle (0.5461 m -> 26.6° of wheel for 60° of servo)
-FULL_LOCK_TURN_DIAMETER_M = 0.5461
-FULL_LOCK_SERVO_DEG = 60.0
+FULL_LOCK_TURN_DIAMETER_M = 0.75
+FULL_LOCK_SERVO_DEG = 40.0
 STEER_RATIO = math.degrees(math.atan(WHEELBASE / (FULL_LOCK_TURN_DIAMETER_M / 2))) / FULL_LOCK_SERVO_DEG
+# The same, separately for left (counter-clockwise) and right turns: steering
+# linkages often turn the wheels further one way than the other, so the kart
+# turns tighter one way. Measure each from its own full-lock circle like
+# STEER_RATIO, or find them in Scripts/twin_replay.py (sliders, or
+# --fit STEER_RATIO_LEFT,STEER_RATIO_RIGHT). Equal to STEER_RATIO = symmetric
+STEER_RATIO_LEFT = STEER_RATIO
+STEER_RATIO_RIGHT = 0.5176
 # Which way the kart turns when the servo is below 90°: +1 = clockwise (right),
 # -1 = counter-clockwise (left). Steering right sets the servo below 90° (see
 # xrp_raw_sensors.py) and turns the kart right, so +1. If the fused heading
 # turns the opposite way to the real kart, flip it
 STEER_SIGN = 1.0
+# The servo angle (degrees) at which the kart actually drives straight. 90 in
+# theory, but trim in the steering linkage moves it: if the kart drifts to one
+# side with the servo at 90, this is the angle that drives straight. Find it in
+# Scripts/twin_replay.py (slider, or --fit SERVO_CENTER_DEG), or by trying servo
+# angles until the kart holds a straight line
+SERVO_CENTER_DEG = 100.0
+# Rear-wheel slip in turns, 0..1: how much faster the wheels (and so the
+# encoders) turn than the kart moves in a turn. Without a differential (both rear
+# wheels at the same speed) the inner wheel slipped and this was ~1. With the
+# XRP's electronic differential (DIFF_GAIN below) it should be ~0; if a fit in
+# Scripts/twin_replay.py (--fit TURN_SLIP) still finds more, the differential's
+# split doesn't match the real turns (check the XRP's steering settings)
+TURN_SLIP = 0.0
+# The XRP's electronic differential: DIFF_GAIN in xrp_raw_sensors.py, which
+# drives each rear wheel at the speed its path through a turn needs. Must match
+# the XRP: the model uses it for the outer wheel's speed limit, which slows the
+# kart in sharp full-throttle turns. 0 = no differential
+DIFF_GAIN = 1.0
 # Throttle 1.0 = this many wheel RPM (MAX_DRIVE_RPM in xrp_raw_sensors.py; must match)
-XRP_MAX_RPM = 150
+XRP_MAX_RPM = 120
 XRP_MAX_SPEED = XRP_MAX_RPM / 60.0 * 2 * math.pi * WHEEL_RADIUS   # m/s
 # How quickly the speed follows the throttle, 1/s (10 = ~0.1 s, like the XRP's ramp)
 SPEED_RESPONSE = 10.0
@@ -483,21 +515,22 @@ SPEED_RESPONSE = 10.0
 #     NIS ran far above 3
 # Previous values: MODEL_POS_VAR 0.0075, ENCODER_SPEED_VAR 0.02, IMU_HEADING_VAR
 # 6.5e-5, camera 1e-4 / 3e-3 (the old defaults in ackermann_simple_ekf)
-MODEL_POS_VAR = 1e-3            # m^2/s at full speed
-MODEL_HEADING_VAR = 0.0075      # rad^2/s at full speed
-MODEL_SPEED_VAR = 0.25          # (m/s)^2/s
-ENCODER_SPEED_VAR = 1e-4        # (m/s)^2   (~1 cm/s)
+MODEL_POS_VAR = 0.001161            # m^2/s at full speed
+MODEL_HEADING_VAR = 0.00302      # rad^2/s at full speed
+MODEL_SPEED_VAR = 0.04246          # (m/s)^2/s
+ENCODER_SPEED_VAR = 0.001189        # (m/s)^2   (~1 cm/s)
 ENCODER_YAW_RATE_VAR = 3.0      # (rad/s)^2
-IMU_HEADING_VAR = 1e-6          # rad^2     (~0.06 deg)
+IMU_HEADING_VAR = 6.516e-07          # rad^2     (~0.06 deg)
 # Tag pose noise at TAG_NOISE_REF_M or nearer (scaled up farther away). If the
 # camera NIS in pose_overlay.py's table still averages well above 3, raise
 # these; if far below, lower them
-CAMERA_POS_VAR = 0.04 ** 2      # m^2       (4 cm)
-CAMERA_HEADING_VAR = math.radians(6) ** 2   # rad^2   (6 deg)
-# Also correct from the difference between the two rear wheels' speeds? The XRP
-# drives both rear motors at the same commanded speed, so they barely differ even
-# in a turn, which would read as "not turning" and pull the speed down in every
-# turn. Turn it on only if the rear wheels can turn at different speeds
+CAMERA_POS_VAR = 0.002291      # m^2       (4 cm)
+CAMERA_HEADING_VAR = 0.004699   # rad^2   (6 deg)
+# Also correct from the difference between the two rear wheels' speeds? With the
+# XRP's differential the wheels do turn at different speeds, but mostly because
+# the XRP sets that split from the servo angle itself: it repeats the steering
+# model rather than measuring the turn independently. Leave off unless a test in
+# Scripts/twin_replay.py shows it helps (the IMU measures turning directly)
 ENCODER_YAW_RATE = False
 # The XRP's ticks_ms() wraps around at this
 XRP_TICKS_PERIOD_MS = 1 << 30
@@ -513,8 +546,16 @@ XRP_TICKS_PERIOD_MS = 1 << 30
 # decode). Matching tag poses to the filter's past at the wrong time makes the
 # estimate lag or lead while driving
 CAMERA_LATENCY_S = 0.27
-# How much of the filter's recent past is kept for that comparison
+# How much of the filter's recent past is kept for that comparison (must be more
+# than CAMERA_LATENCY_S)
 POSE_HISTORY_S = 1.0
+# How a tag pose is matched to the filter's past. True: the filter goes back to
+# when the frame was taken, applies the tag there (compared with the estimate at
+# that moment), then re-runs every encoder and IMU packet since on top of it, so
+# the correction carries forward through the real sensor data. False: the tag is
+# moved on by however far the filter thinks it has moved since and applied now
+# (cheaper, and what fusion did before). Both use CAMERA_LATENCY_S
+TAG_RERUN = False
 # A small or far tag's angle can flip between two answers ~12° apart. A tag
 # heading further than this from the estimate's is ignored as probably flipped...
 TAG_HEADING_GATE_DEG = 6.0
@@ -549,12 +590,12 @@ CAMERA_RESYNC_S = 1.0
 # Tags farther than this from the kart are ignored: their position readings were
 # several cm off at 1.2 m and ~15 cm at 1.8 m, while within 1 m they agreed with
 # the estimate to ~1 cm
-MAX_TAG_DISTANCE_M = 1.0
+MAX_TAG_DISTANCE_M = 1.005
 # Closer than that, the farther a tag the less it's trusted: the camera noise
 # (Qc in ackermann_simple_ekf) is multiplied by (distance / TAG_NOISE_REF_M)^2,
 # since a camera's position error grows roughly with distance squared. Tags
 # nearer than TAG_NOISE_REF_M use Qc as it is (at 1 m: about 2x the noise)
-TAG_NOISE_REF_M = 0.7
+TAG_NOISE_REF_M = 0.2
 # Added to the XRP's IMU heading; tags adjust it gradually to correct gyro drift
 imu_heading_offset = 0.0
 # The XRP's IMU heading changes are multiplied by this. If its gyro under-counts
@@ -575,7 +616,8 @@ STILL_AFTER_S = 0.3
 
 def fusion_config():
     """The settings above that fusion_core.FusionCore uses, by name."""
-    return {k: globals()[k] for k in fusion_core.CONFIG_KEYS}
+    # (any not defined here use fusion_core.DEFAULT_CONFIG's value)
+    return {k: globals()[k] for k in fusion_core.CONFIG_KEYS if k in globals()}
 
 
 _twin_tap_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
