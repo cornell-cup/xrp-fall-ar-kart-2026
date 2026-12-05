@@ -128,6 +128,39 @@ public static class Utils
 	}
 
 	/// <summary>
+	/// Like GetClosestOffset, but only looks within window (the curve's own units)
+	/// either side of near, where the car was last frame. A track that crosses over
+	/// itself has two places close to a car at the crossing; the nearest one overall
+	/// can be the other branch, which would send it off round the wrong part of the
+	/// lap, but that branch is much further away along the track than this.
+	/// Falls back to the whole track if nothing in the window is within lostDistance
+	/// (the car was moved, e.g. reset onto the track)
+	/// </summary>
+	public static float GetClosestOffsetNear(Path3D path, Vector3 GlobalPosition, float near, float window, float lostDistance)
+	{
+		Curve3D curve = path.Curve;
+		float length = curve.GetBakedLength();
+		if (length <= 0) return 0;
+		Vector3 local = path.GlobalTransform.AffineInverse() * GlobalPosition;
+		float step = Mathf.Max(curve.BakeInterval, window / 64f);
+		float best = near;
+		float bestDistance = float.MaxValue;
+		for (float d = -window; d <= window; d += step)
+		{
+			float offset = Mathf.PosMod(near + d, length);
+			float distance = curve.SampleBaked(offset, true).DistanceSquaredTo(local);
+			if (distance < bestDistance)
+			{
+				bestDistance = distance;
+				best = offset;
+			}
+		}
+		if (bestDistance > lostDistance * lostDistance)
+			return GetClosestOffset(path, GlobalPosition);
+		return best;
+	}
+
+	/// <summary>
 	/// The point in world space that is the given offset along the path.
 	/// Offsets past either end wrap around, since tracks are closed loops
 	/// </summary>

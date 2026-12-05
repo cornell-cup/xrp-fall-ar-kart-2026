@@ -84,6 +84,30 @@ public partial class Car : Node
 	protected float trackProgress = 0;
 	//where along the track the car was last physics frame
 	private float lastTrackOffset = 0;
+	//How far either side of lastTrackOffset (in the curve's units: metres on the real and
+	//built tracks) to look for where the car is now. Much less than the distance along the
+	//track between the two roads at a crossing, much more than a kart moves in a frame
+	protected const float TRACKSEARCHWINDOW = 0.4f;
+
+	/// <summary>
+	/// Where along the track the car is (in the curve's own units), kept up to date every
+	/// physics frame. Found near where it was last frame, so a track that crosses over
+	/// itself doesn't put it on the other road at the crossing
+	/// </summary>
+	public float TrackOffset
+	{
+		get { return lastTrackOffset; }
+	}
+
+	/// <summary>
+	/// Where along the track the car is now, searching near where it was last frame
+	/// </summary>
+	private float FindTrackOffset()
+	{
+		// lost if further from every nearby point than a few road widths (in the curve's units)
+		float lost = RoadHalfWidth * 4 / track.GlobalTransform.Basis.Scale.X;
+		return Utils.GetClosestOffsetNear(track, charbody3d.GlobalPosition, lastTrackOffset, TRACKSEARCHWINDOW, lost);
+	}
 
 	//Driving back along the track for this long counts as going the wrong way
 	protected const double WRONGWAYSECONDS = 2;
@@ -292,7 +316,7 @@ public partial class Car : Node
 		get
 		{
 			if (track == null) return false;
-			Vector3 closest = Utils.SamplePathGlobal(track, Utils.GetClosestOffset(track, GlobalPosition));
+			Vector3 closest = Utils.SamplePathGlobal(track, lastTrackOffset);
 			Vector2 gap = new Vector2(closest.X - GlobalPosition.X, closest.Z - GlobalPosition.Z);
 			return gap.Length() > RoadHalfWidth;
 		}
@@ -388,7 +412,7 @@ public partial class Car : Node
 		if (track == null) return;
 
 		float length = track.Curve.GetBakedLength();
-		float offset = Utils.GetClosestOffset(track, charbody3d.GlobalPosition);
+		float offset = FindTrackOffset();
 		float change = offset - lastTrackOffset;
 		//crossing the start line wraps the offset around between the end and 0
 		if (change > length / 2) change -= length;
@@ -412,7 +436,8 @@ public partial class Car : Node
 	{
 		if (track == null) return;
 
-		float offset = Utils.GetClosestOffset(track, charbody3d.GlobalPosition);
+		// back onto the road it was on (at a crossing, not the other one)
+		float offset = FindTrackOffset();
 		Vector3 point = Utils.SamplePathGlobal(track, offset);
 		//a little further along the track, to know which way it flows here
 		Vector3 forward = Utils.SamplePathGlobal(track, offset + 2 / track.GlobalTransform.Basis.Scale.X) - point;

@@ -216,7 +216,8 @@ public partial class EnemyAi : Car
 	private Vector3 GetLookAheadPoint()
 	{
 		//the curve is in the track's local units, which are scaled up in the world
-		float ahead = Utils.GetClosestOffset(track, GlobalPosition) + lookAhead / track.GlobalTransform.Basis.Scale.X;
+		//(TrackOffset, not the closest point on the whole track: at a crossing that can be the other road)
+		float ahead = TrackOffset + lookAhead / track.GlobalTransform.Basis.Scale.X;
 		return Utils.SamplePathGlobal(track, ahead) + GetTrackRight(ahead) * laneOffset;
 	}
 
