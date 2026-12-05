@@ -1,23 +1,24 @@
-# xrpfall2025
+# AR Kart Racing
 
-This repo contains the code to the racing game that will be integrated with an XRP robot for an AR experience.
+This repo contains the code for AR Kart Racing: the interactive racing game integrated with an XRP robot kart attached to a camera for an immersive AR experience!
 
 ### Start: September 9, 2025
 
 ### People
+## Cornell Cup Robotics
+- Rishi Yennu
+- Lalo Esparza
+- Hyelharra Banu
+- Sandhya Augustine
+
+## RIT (Initial Development)
 - Camille Lach
 - Max Horton
 - Jamie Zheng
 
-### Art Credit
-- Road, Rocks, Finish line, Traffic Light, Wooden and Metal Rails, Grass, and Barrels: Jake Adams
-- UI Elements: Camille Lach
-- Trees: https://www.fab.com/listings/053c6fcb-e8cf-403d-b596-b30635a574db
-- City Models: https://sketchfab.com/3d-models/low-poly-accommodations-buildings-ab0ebe012b0c47af9d7cf2443c979715#download
-
 ### Technical
 - Engine: Godot
-- Languages: C# and GDScript
+- Languages: C#, GDScript, Python
 
 ### How to Set Up Godot 
 
