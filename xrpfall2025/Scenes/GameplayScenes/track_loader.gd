@@ -21,6 +21,26 @@ func Init():
 	startingPoint = innerPath.curve.get_point_position(0)
 	roadHalfWidth = get_road_half_width()
 	generate_checkpoints()
+	setup_environment_props()
+
+func setup_environment_props() -> void:
+	# Sync the track prefab's Grass material to main.tscn's Ground so dark/Moonside tracks have a matching ground plane
+	var preview_grass = $Track.get_node_or_null("Grass") as MeshInstance3D
+	if preview_grass:
+		var main_ground = get_node_or_null("../Ground/MeshInstance3D") as MeshInstance3D
+		if main_ground and preview_grass.material_override:
+			main_ground.material_override = preview_grass.material_override
+		preview_grass.visible = false
+	var props = $Track.get_node_or_null("EnvironmentProps")
+	if props == null:
+		return
+	if NetworkReceiver.ar_enabled:
+		props.queue_free()
+		return
+	for mesh in props.find_children("*", "MeshInstance3D", true, false):
+		if mesh.name == "NeonEdges":
+			continue
+		mesh.create_trimesh_collision()
 
 # all pieces are (currently) only 3 points long, so taking every other point
 # gives us the joints between them
