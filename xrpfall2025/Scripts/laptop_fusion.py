@@ -85,6 +85,7 @@ for _d in (_here, os.path.join(_here, "Scripts")):
     if os.path.exists(os.path.join(_d, "fusion_core.py")) and _d not in sys.path:
         sys.path.insert(0, _d)
 import fusion_core
+import tag_map
 
 """
 laptop_fusion.py
@@ -109,7 +110,7 @@ Architecture:
     us    --raw RGB frames---TCP:6001---------> Godot (video backdrop)
     us    --ar_tags JSON-----UDP:6002---------> Godot (AR overlays)
     us    --pose + covariance-UDP:6005--------> pose_overlay.py (optional)
-    us    --raw packets, tags-UDP:6006--------> Scripts/twin_record.py (optional)
+    us    --raw packets, tags-UDP:6006--------> Scripts/slam_record.py / twin_record.py (optional)
     Godot --gamepad bytes----UDP:4003---------> us --UDP:4002--> XRP
 """
 
@@ -179,6 +180,12 @@ VIDEO_MAX_FPS = 30
 Camera_params = [550.211, 548.004, 635.814, 359.188]
 # Side length of the tags' black square in metres (all the tags are printed this size)
 TAG_SIZE = 0.08576
+# Tags with IDs above this are ignored (stray detections). Raise it if the track
+# uses higher IDs
+MAX_TAG_ID = 31
+# Where each tag is on the track: made by Scripts/slam_build_map.py. If the file
+# isn't there, the hand-measured positions below (HAND_TAG_WORLD) are used
+TAG_MAP_FILE = os.path.join(_here, "tag_map.json")
 
 # Latest fused state and sensor values, for the status lines
 x = 0
@@ -425,8 +432,9 @@ print(f"[Transforms] beta_tag4 = {math.degrees(beta_tag4):.1f}")
 
 
 
-# Each tag's place on the track (tag frame -> world), by tag ID
-TAG_WORLD = {
+# Each tag's place on the track (tag frame -> world), by tag ID, as measured by
+# hand. Used only when there's no TAG_MAP_FILE
+HAND_TAG_WORLD = {
     0: trans_G_A_tag0,
     1: trans_G_A_tag1,
     2: trans_G_A_tag2,
@@ -434,12 +442,25 @@ TAG_WORLD = {
     4: trans_G_A_tag4,
     5: trans_G_A_tag5,
 }
+# The hand-measured map as a file too (once), to compare with a SLAM map:
+# python Scripts/slam_build_map.py ... --compare tag_map_hand.json
+_hand_path = os.path.join(_here, "tag_map_hand.json")
+if not os.path.exists(_hand_path):
+    try:
+        tag_map.save(_hand_path, {k: {"T": v, "size_m": TAG_SIZE} for k, v in HAND_TAG_WORLD.items()},
+                     source="hand-measured (laptop_fusion.py HAND_TAG_WORLD)")
+    except OSError:
+        pass
+
+# Each tag's place on the track (tag frame -> world), by tag ID: from the map
+# file if there is one, else the hand-measured positions
+TAG_WORLD = tag_map.load_tag_world(TAG_MAP_FILE, fallback=HAND_TAG_WORLD, tag_size=TAG_SIZE)
 
 
 # ============================================================
 # EKF
 # ============================================================
-WHEEL_RADIUS = 0.037   # meters (wheel diameter / 2)
+WHEEL_RADIUS = 0.04176   # meters (wheel diameter / 2)
 CAR_WIDTH  = 0.11928   # meters between the two driven wheels (measured)
 # Distance between the front and rear axles, in metres (the EKF's L, measured)
 WHEELBASE = 0.13643
@@ -468,7 +489,7 @@ STEER_RATIO = math.degrees(math.atan(WHEELBASE / (FULL_LOCK_TURN_DIAMETER_M / 2)
 # STEER_RATIO, or find them in Scripts/twin_replay.py (sliders, or
 # --fit STEER_RATIO_LEFT,STEER_RATIO_RIGHT). Equal to STEER_RATIO = symmetric
 STEER_RATIO_LEFT = STEER_RATIO
-STEER_RATIO_RIGHT = 0.5176
+STEER_RATIO_RIGHT = STEER_RATIO
 # Which way the kart turns when the servo is below 90°: +1 = clockwise (right),
 # -1 = counter-clockwise (left). Steering right sets the servo below 90° (see
 # xrp_raw_sensors.py) and turns the kart right, so +1. If the fused heading
@@ -515,17 +536,17 @@ SPEED_RESPONSE = 10.0
 #     NIS ran far above 3
 # Previous values: MODEL_POS_VAR 0.0075, ENCODER_SPEED_VAR 0.02, IMU_HEADING_VAR
 # 6.5e-5, camera 1e-4 / 3e-3 (the old defaults in ackermann_simple_ekf)
-MODEL_POS_VAR = 0.001161            # m^2/s at full speed
-MODEL_HEADING_VAR = 0.00302      # rad^2/s at full speed
-MODEL_SPEED_VAR = 0.04246          # (m/s)^2/s
-ENCODER_SPEED_VAR = 0.001189        # (m/s)^2   (~1 cm/s)
+MODEL_POS_VAR = 1e-3            # m^2/s at full speed
+MODEL_HEADING_VAR = 0.0075      # rad^2/s at full speed
+MODEL_SPEED_VAR = 0.25          # (m/s)^2/s
+ENCODER_SPEED_VAR = 1e-4        # (m/s)^2   (~1 cm/s)
 ENCODER_YAW_RATE_VAR = 3.0      # (rad/s)^2
-IMU_HEADING_VAR = 6.516e-07          # rad^2     (~0.06 deg)
+IMU_HEADING_VAR = 1e-6          # rad^2     (~0.06 deg)
 # Tag pose noise at TAG_NOISE_REF_M or nearer (scaled up farther away). If the
 # camera NIS in pose_overlay.py's table still averages well above 3, raise
 # these; if far below, lower them
-CAMERA_POS_VAR = 0.002291      # m^2       (4 cm)
-CAMERA_HEADING_VAR = 0.004699   # rad^2   (6 deg)
+CAMERA_POS_VAR = 0.04 ** 2      # m^2       (4 cm)
+CAMERA_HEADING_VAR = math.radians(6) ** 2   # rad^2   (6 deg)
 # Also correct from the difference between the two rear wheels' speeds? With the
 # XRP's differential the wheels do turn at different speeds, but mostly because
 # the XRP sets that split from the servo angle itself: it repeats the steering
@@ -590,12 +611,12 @@ CAMERA_RESYNC_S = 1.0
 # Tags farther than this from the kart are ignored: their position readings were
 # several cm off at 1.2 m and ~15 cm at 1.8 m, while within 1 m they agreed with
 # the estimate to ~1 cm
-MAX_TAG_DISTANCE_M = 1.005
+MAX_TAG_DISTANCE_M = 1.0
 # Closer than that, the farther a tag the less it's trusted: the camera noise
 # (Qc in ackermann_simple_ekf) is multiplied by (distance / TAG_NOISE_REF_M)^2,
 # since a camera's position error grows roughly with distance squared. Tags
 # nearer than TAG_NOISE_REF_M use Qc as it is (at 1 m: about 2x the noise)
-TAG_NOISE_REF_M = 0.2
+TAG_NOISE_REF_M = 0.7
 # Added to the XRP's IMU heading; tags adjust it gradually to correct gyro drift
 imu_heading_offset = 0.0
 # The XRP's IMU heading changes are multiplied by this. If its gyro under-counts
@@ -786,7 +807,16 @@ def detector_thread():
                 camera_params=Camera_params, tag_size=TAG_SIZE,
             )
 
-        valid = [t for t in results if 0 <= t.tag_id <= 7]
+        valid = [t for t in results if 0 <= t.tag_id <= MAX_TAG_ID]
+
+        # every tag in view, as the detector saw it (tag pose in the camera frame),
+        # for Scripts/slam_record.py to build the tag map from
+        if valid:
+            twin_tap("detections", time.time(), frame_time=frame_time, tags=[
+                {"id": int(t.tag_id), "R": np.asarray(t.pose_R).tolist(),
+                 "t": [float(v) for v in np.asarray(t.pose_t).ravel()],
+                 "margin": float(t.decision_margin), "err": float(t.pose_err)}
+                for t in valid])
 
         # ---- Build per-tag overlay info ----
         # The AR side just needs the corners so it can position labels
@@ -923,6 +953,10 @@ def sensor_ekf_thread():
         # pose it was fused with (and the settings now and then)
         if now - last_config_tap >= 2.0:
             twin_tap("config", now, config=core.cfg)
+            # how the camera sits on the kart, for turning detections into tag poses
+            twin_tap("camera", now, trans_R_C=trans_R_C.tolist(), tag_size=TAG_SIZE,
+                     camera_params=list(Camera_params),
+                     tag_point_ahead_m=TAG_POINT_AHEAD_OF_REAR_AXLE_M)
             last_config_tap = now
         twin_tap("sensor", now, text=text, ip=addr[0],
                  tag_time=None if tag_pose is None else tag_pose["time"])

@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "world_frame": "fusion map frame: x, y on the floor in metres, z up; the kart starts at (0, 0) facing +y (90 deg)",
+  "tag_frame": "pupil_apriltags: origin at the tag centre, x right and y down as seen from in front, z into the tag (away from a camera facing it)",
+  "family": "tag36h11",
+  "source": "hand-measured (laptop_fusion.py HAND_TAG_WORLD)",
+  "tags": {
+    "0": {
+      "size_m": 0.08576,
+      "position_m": [
+        1.0,
+        -0.44679,
+        0.34662
+      ],
+      "orientation_wxyz": [
+        0.0,
+        -0.0,
+        0.707107,
+        -0.707107
+      ]
+    },
+    "1": {
+      "size_m": 0.08576,
+      "position_m": [
+        0.97011,
+        1.10981,
+        0.1169
+      ],
+      "orientation_wxyz": [
+        0.653281,
+        -0.653281,
+        0.270598,
+        -0.270598
+      ]
+    },
+    "2": {
+      "size_m": 0.08576,
+      "position_m": [
+        -0.00236,
+        -1.07234,
+        0.11324
+      ],
+      "orientation_wxyz": [
+        0.270598,
+        -0.270598,
+        -0.653281,
+        0.653281
+      ]
+    },
+    "3": {
+      "size_m": 0.08576,
+      "position_m": [
+        0.0,
+        0.40279,
+        0.35242
+      ],
+      "orientation_wxyz": [
+        0.707107,
+        -0.707107,
+        0.0,
+        0.0
+      ]
+    },
+    "4": {
+      "size_m": 0.08576,
+      "position_m": [
+        0.29845,
+        1.1811,
+        0.10951
+      ],
+      "orientation_wxyz": [
+        0.698736,
+        -0.698736,
+        -0.108483,
+        0.108483
+      ]
+    },
+    "5": {
+      "size_m": 0.08576,
+      "position_m": [
+        0.71755,
+        -1.21285,
+        0.10973
+      ],
+      "orientation_wxyz": [
+        0.096224,
+        -0.096224,
+        0.700529,
+        -0.700529
+      ]
+    }
+  }
+}

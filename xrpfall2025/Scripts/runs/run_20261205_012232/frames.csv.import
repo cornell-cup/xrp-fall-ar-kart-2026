@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cy4u5t0t61lsi"
+
+[deps]
+
+files=["res://Scripts/runs/run_20261205_012232/frames.t.translation"]
+
+source_file="res://Scripts/runs/run_20261205_012232/frames.csv"
+dest_files=["res://Scripts/runs/run_20261205_012232/frames.t.translation"]
+
+[params]
+
+compress=true
+delimiter=0

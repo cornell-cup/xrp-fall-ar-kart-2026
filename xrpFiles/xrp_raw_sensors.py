@@ -19,6 +19,7 @@ After a crash/disconnect, plug XRP into USB, open Thonny, and run:
     print(open('/xrp_log.txt').read())
 """
 
+
 import time, math, network, socket, os, sys
 import machine
 from machine import Timer
@@ -119,9 +120,9 @@ CAR_WIDTH = 0.11928          # m, between the two rear wheels
 SERVO_CENTER_DEG = STEER_CENTER_DEG   # straight ahead (set above)
 # The turning circle measured at full lock: the diameter the middle of the rear
 # axle drove, with the servo this far from SERVO_CENTER_DEG
-FULL_LOCK_TURN_DIAMETER_M = 0.5461
-FULL_LOCK_SERVO_DEG = 60.0
-STEER_RATIO = math.atan(WHEELBASE / (FULL_LOCK_TURN_DIAMETER_M / 2)) / math.radians(FULL_LOCK_SERVO_DEG)
+FULL_LOCK_TURN_DIAMETER_M = 0.75
+FULL_LOCK_SERVO_DEG = 40.0
+STEER_RATIO = 0.5
 STEER_SIGN = 1.0             # +1: a servo angle below the centre turns the kart right
 
 # Steering ramping (brownout protection) — limits how fast the servo is told
@@ -1167,3 +1168,5 @@ finally:
             _log_file.close()
     except Exception:
         pass
+
+

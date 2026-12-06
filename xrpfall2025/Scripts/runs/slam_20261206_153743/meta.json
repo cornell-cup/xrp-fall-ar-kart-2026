@@ -1,0 +1,15 @@
+{
+  "started": 1796589463.553925,
+  "stopped": 1796589485.506319,
+  "counts": {
+    "detections": 619,
+    "tag": 619,
+    "sensor": 402,
+    "fused": 402,
+    "config": 11,
+    "camera": 11
+  },
+  "tag_sightings": {
+    "3": 619
+  }
+}
