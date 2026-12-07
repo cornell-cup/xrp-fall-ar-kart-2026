@@ -3,9 +3,15 @@ extends Node
 const START_POSITION := Vector3.ZERO
 const START_FACING := Vector3.FORWARD
 
-# Coming back within this distance of the start finishes the track; the red
-# start circle shows it on the floor
-const START_RADIUS_M := 0.25
+# Back within this distance of the start, the track can be finished; the
+# checkered start circle shows it on the floor
+const START_RADIUS_M := 0.3
+# Once in it, the kart has to get this much further out before the finish button
+# goes, so it doesn't flicker on the circle's edge
+const FINISH_MARGIN_M := 0.03
+# Driving around within this distance of the start at the end of the lap is
+# lining up with it (say, past it and back), not part of the track
+const LINE_UP_RADIUS_M := 0.6
 # Free play's scale (Player.cs FREEPLAYUNITSPERMETRE)
 const UNITS_PER_METRE := 50.0
 const CIRCLE_COLOR := Color(1, 1, 1)
@@ -13,7 +19,7 @@ const FLAG_DARK := Color(0.086, 0.11, 0.157)
 # The circle's edge is a checkered band like a finish flag: this wide (in
 # metres, centred on START_RADIUS_M), one square across, FLAG_SQUARES around
 const CIRCLE_EDGE_M := 0.04
-const FLAG_SQUARES := 32
+const FLAG_SQUARES := 38
 # The see-through checkered wall rising from the circle: how tall (metres), and
 # how see-through at the bottom (it fades to clear at the top)
 const WALL_HEIGHT_M := 0.35
@@ -26,11 +32,14 @@ const ROAD_COLOR := Color(0.165, 0.196, 0.259)
 # White lines along both edges, like real_track.tscn's (InnerEdge / OuterEdge), in metres
 const EDGE_LINE_M := 0.02
 
-# Driving back into the starting circle finishes the lap, once the path is at
-# least this long (metres), so leaving the circle doesn't finish it straight away
+# The lap can be finished in the starting circle once the path is at least this
+# long (metres), so not straight after leaving it
 const MIN_LAP_M := 1.5
 # How often the TRACE YOUR TRACK box nudges (seconds between nudges)
 const PROMPT_BUMP_EVERY_S := 1.8
+# What that box says: while driving, and back in the circle
+const PROMPT_TRACE := ["TRACE YOUR TRACK", "Drive the path you want, then come back into the checkered circle to finish"]
+const PROMPT_LINE_UP := ["LINE UP TO FINISH", "Put the real kart right where it started, facing the same way, then press FINISH TRACK"]
 
 # Saving: tracks go here as .tscn files laid out like TRACK_TEMPLATE (the race's
 # TrackLoader loads them the same way). The path is smoothed over SMOOTH_M and
@@ -39,6 +48,12 @@ const TRACKS_DIR := "user://tracks"
 const TRACK_TEMPLATE := "res://real_track.tscn"
 const SMOOTH_M := 0.2
 const TRACK_POINT_STEP_M := 0.3
+# Fusion records the lap here and makes the AprilTag map from it (track_mapper.py)
+const RECORDING_DIR := "user://track_recording"
+const TAG_MAP_TIMEOUT_MS := 60000
+# The lap as fusion corrected it must be about as long as the one driven in the
+# game (within this fraction), or something went wrong and the map isn't used
+const LAP_LENGTH_TOLERANCE := 0.3
 const RACE_SETUP_SCENE := "res://Scenes/GameplayScenes/customization_screen.tscn"
 
 # Where the path recording is:
@@ -56,6 +71,8 @@ enum PathMode { OFF, WAIT_EXIT, RECORDING, WAIT_ENTER, FINISHED }
 @onready var build_button: Button = $CanvasLayer/BuildButton
 # Replace the build button once building starts
 @onready var trace_prompt: Control = $CanvasLayer/TracePrompt
+# Shows while the kart is back in the starting circle
+@onready var finish_button: Button = $CanvasLayer/FinishButton
 @onready var restart_group: Control = $CanvasLayer/RestartGroup
 @onready var clear_group: Control = $CanvasLayer/ClearGroup
 @onready var ground_mesh: Node3D = $Ground/MeshInstance3D
@@ -68,6 +85,22 @@ var path_mode := PathMode.OFF
 var path_points := PackedVector3Array()
 # How long the path is so far, in world units
 var path_length := 0.0
+# Back in the circle with a whole lap driven: the finish button is up
+var can_finish := false
+# The finished lap, worked out for the preview and then saved: the road, and the tag
+# map in the track's frame (empty: no tags)
+var finished_curve: Curve3D
+var finished_tags := {}
+# Counts up with each new start, so a map still being made for a lap that was
+# thrown away isn't used; map_cmd is the command making it (0: none)
+var attempt := 0
+var map_cmd := 0
+# Whether fusion is recording this lap for the tag map (only with the XRP connected)
+var recording_tags := false
+# The saved track's start in the path's frame (metres around the circle's centre)
+# and the way it heads there, set by _track_curve
+var track_origin := Vector2.ZERO
+var track_ahead := Vector2(0, -1)
 var path_mesh := ImmediateMesh.new()
 var path_material := StandardMaterial3D.new()
 var edge_material := StandardMaterial3D.new()
@@ -75,11 +108,13 @@ var edge_material := StandardMaterial3D.new()
 
 func _ready() -> void:
 	player.Init(START_POSITION, null, 0, START_FACING)
+	NetworkReceiver.send_fusion_start(null)
 	hud.countdown_finished.connect(Callable(player, "RaceStarted"))
 	hud.countdown_finished.connect(func(): build_button.visible = true)
 	hud.set_process_input(false)
 	popup.start_pressed.connect(_on_start_pressed)
 	build_button.pressed.connect(_on_build_pressed)
+	finish_button.pressed.connect(_on_finish_pressed)
 	$CanvasLayer/RestartGroup/RestartButton.pressed.connect(_on_restart_pressed)
 	$CanvasLayer/ClearGroup/ClearButton.pressed.connect(_on_clear_pressed)
 	finished_popup.save_pressed.connect(_save_track)
@@ -143,22 +178,59 @@ func _physics_process(_delta: float) -> void:
 		return
 	var at := body.global_position
 	var centre := start_circle.global_position
-	var inside := Vector2(at.x - centre.x, at.z - centre.z).length() <= START_RADIUS_M * UNITS_PER_METRE
+	var from_centre := Vector2(at.x - centre.x, at.z - centre.z).length() / UNITS_PER_METRE
+	var inside := from_centre <= START_RADIUS_M
 	match path_mode:
 		PathMode.WAIT_EXIT:
 			if not inside:
 				# the path runs from the middle of the circle, where the track starts
 				path_mode = PathMode.RECORDING
+				if recording_tags:
+					NetworkReceiver.send_fusion_cmd({"cmd": "lap_start"})
 				_add_path_point(centre)
 				_add_path_point(at)
 		PathMode.RECORDING:
-			if inside and path_length >= MIN_LAP_M * UNITS_PER_METRE:
-				_finish_lap(centre)
-			elif path_points[-1].distance_to(Vector3(at.x, 0.0, at.z)) >= PATH_STEP_M * UNITS_PER_METRE:
+			# in the circle the path waits while the kart lines up; driving out
+			# again without finishing carries it on
+			var near := from_centre <= START_RADIUS_M + (FINISH_MARGIN_M if can_finish else 0.0)
+			var was_waiting := can_finish
+			_set_can_finish(near and path_length >= MIN_LAP_M * UNITS_PER_METRE)
+			if can_finish and not was_waiting:
+				# where it came in, which is where the track ends (_without_lining_up)
+				_add_path_point(at)
+			if not can_finish and path_points[-1].distance_to(Vector3(at.x, 0.0, at.z)) >= PATH_STEP_M * UNITS_PER_METRE:
 				_add_path_point(at)
 		PathMode.WAIT_ENTER:
 			if inside:
 				path_mode = PathMode.WAIT_EXIT
+
+
+# Shows or hides the finish button, and says what to do
+func _set_can_finish(can: bool) -> void:
+	if can == can_finish:
+		return
+	can_finish = can
+	if can:
+		_set_prompt(PROMPT_LINE_UP)
+		finish_button.disabled = false
+		_pop_in(finish_button, 0.0)
+		# selected, so the wheel's X (or a gamepad's A) presses it while driving
+		finish_button.grab_focus()
+	else:
+		_set_prompt(PROMPT_TRACE)
+		finish_button.release_focus()
+		finish_button.disabled = true
+		finish_button.visible = false
+
+
+func _set_prompt(text: Array) -> void:
+	$CanvasLayer/TracePrompt/Column/Title.text = text[0]
+	$CanvasLayer/TracePrompt/Column/Subtitle.text = text[1]
+
+
+func _on_finish_pressed() -> void:
+	if path_mode == PathMode.RECORDING and can_finish:
+		_finish_lap(start_circle.global_position)
 
 
 func _add_path_point(at: Vector3) -> void:
@@ -170,21 +242,65 @@ func _add_path_point(at: Vector3) -> void:
 
 
 func _clear_path() -> void:
+	_set_can_finish(false)
 	path_points.clear()
 	path_length = 0.0
 	_draw_path()
 
 
-# Back in the starting circle: the path closes at its centre, and the popup asks
+# FINISH TRACK: the path closes at the circle's centre, and the popup asks
 # whether to save the track or start over
 func _finish_lap(centre: Vector3) -> void:
 	path_mode = PathMode.FINISHED
+	_set_can_finish(false)
+	if recording_tags:
+		NetworkReceiver.send_fusion_cmd({"cmd": "lap_end"})
 	_add_path_point(centre)
 	SoundManager.play_lap_complete()
 	# no driving while the popup is up (the name box needs the keyboard); this
 	# also stops the real XRP
 	player.SetControlsEnabled(false)
-	finished_popup.open(path_length / UNITS_PER_METRE, _free_track_name("Track"))
+	finished_popup.open(_free_track_name("Track"))
+	_prepare_track()
+
+
+# Works out the finished track for the popup's map: the road as traced straight
+# away, then the corrected one with the AprilTags once fusion has placed them
+func _prepare_track() -> void:
+	finished_tags = {}
+	finished_curve = _track_curve(_path_in_metres())
+	_show_preview(recording_tags)
+	if not recording_tags:
+		return
+	var this_attempt := attempt
+	var tag_map := await _make_tag_map()
+	if attempt != this_attempt:
+		return
+	if not tag_map.is_empty():
+		finished_curve = _track_curve(_corrected_lap(tag_map))
+		finished_tags = _tags_in_track_frame(tag_map, finished_curve)
+	_show_preview(false)
+
+
+func _show_preview(working: bool) -> void:
+	# the same frame as the tags': +y towards the curve's second point
+	var second := finished_curve.get_point_position(1)
+	var ahead := Vector2(second.x, -second.z).normalized()
+	var right := Vector2(ahead.y, -ahead.x)
+	var road := PackedVector2Array()
+	var points := finished_curve.get_baked_points()
+	for i in range(0, points.size(), 3):
+		var p := Vector2(points[i].x, -points[i].z)
+		road.append(Vector2(p.dot(right), p.dot(ahead)))
+	var tags := []
+	for id in finished_tags.get("tags", {}):
+		var tag: Dictionary = finished_tags["tags"][id]
+		var q: Array = tag["orientation_wxyz"]
+		# a tag's z axis points into it, so it faces the other way
+		var out := Quaternion(q[1], q[2], q[3], q[0]) * Vector3(0, 0, -1)
+		tags.append({"id": id, "at": Vector2(tag["position_m"][0], tag["position_m"][1]),
+			"facing": Vector2(out.x, out.y).normalized()})
+	finished_popup.show_track(road, ROAD_HALF_WIDTH_M, tags, finished_curve.get_baked_length(), working)
 
 
 # RESTART in the finish popup: driving back on, and a new start where the kart is
@@ -194,11 +310,11 @@ func _on_finished_restart() -> void:
 
 
 # Saves the lap as a track laid out like TRACK_TEMPLATE (its road, edge lines and
-# start line follow the new path), then opens the race setup with it chosen
+# start line follow the new path), with its AprilTag map beside it if tags were
+# seen, then opens the race setup with it chosen
 func _save_track(track_name: String) -> void:
-	var curve := _track_curve()
 	var track: Node3D = load(TRACK_TEMPLATE).instantiate()
-	track.get_node("Final Path").curve = curve
+	track.get_node("Final Path").curve = finished_curve
 	# the template's materials belong to its file; copies are saved in the new one
 	for node in track.get_children():
 		if "material" in node and node.material != null:
@@ -208,16 +324,121 @@ func _save_track(track_name: String) -> void:
 	var err := packed.pack(track)
 	track.free()
 	var path := "%s/%s.tscn" % [TRACKS_DIR, _free_track_name(track_name)]
+	var map_path := path.get_basename() + ".json"
 	if err == OK:
 		DirAccess.make_dir_recursive_absolute(TRACKS_DIR)
 		err = ResourceSaver.save(packed, path)
 	if err != OK:
 		push_error("[TrackBuilder] couldn't save the track to %s (error %d)" % [path, err])
-		finished_popup.open(path_length / UNITS_PER_METRE, track_name)
+		finished_popup.open(track_name)
 		return
 	print("[TrackBuilder] saved ", ProjectSettings.globalize_path(path))
+	# a map left over from an old track of the same name isn't this track's
+	if FileAccess.file_exists(map_path):
+		DirAccess.remove_absolute(map_path)
+	if not finished_tags.is_empty():
+		_save_tag_map(map_path)
 	LevelData.level_path = path
 	SceneTransition.change_scene(RACE_SETUP_SCENE)
+
+
+# Fusion's map of the lap just driven (track_mapper.py says what's in it), or
+# empty if there isn't a good one: the track is then saved without tags
+func _make_tag_map() -> Dictionary:
+	var seq := NetworkReceiver.send_fusion_cmd({"cmd": "build_map"}, TAG_MAP_TIMEOUT_MS)
+	map_cmd = seq
+	var done: Array = [0, false]
+	while done[0] != seq:
+		done = await NetworkReceiver.fusion_cmd_done
+	if map_cmd != seq:
+		return {}   # restarted
+	map_cmd = 0
+	if not done[1]:
+		push_warning("[TrackBuilder] no tag map for this track (no tags seen well enough?)")
+		return {}
+	var data = JSON.parse_string(FileAccess.get_file_as_string(RECORDING_DIR + "/track_map.json"))
+	if not data is Dictionary or not data.has("lap_path"):
+		push_warning("[TrackBuilder] couldn't read fusion's tag map")
+		return {}
+	var lap := _corrected_lap(data)
+	var length := 0.0
+	for i in range(1, lap.size()):
+		length += lap[i].distance_to(lap[i - 1])
+	var traced := _path_in_metres()
+	var driven := 0.0
+	for i in range(1, traced.size()):
+		driven += traced[i].distance_to(traced[i - 1])
+	var outside := lap.any(func(p: Vector2): return p.length() > START_RADIUS_M)
+	if not outside or absf(length - driven) > driven * LAP_LENGTH_TOLERANCE:
+		push_warning("[TrackBuilder] fusion's lap is %.1f m but %.1f m was driven; saving without tags" % [length, driven])
+		return {}
+	return data
+
+
+# Fusion's x is right and y forward; the path's (x, z) has forward as -z
+func _corrected_lap(tag_map: Dictionary) -> Array[Vector2]:
+	var start: Array = tag_map["start"]
+	var lap: Array[Vector2] = []
+	for p in tag_map["lap_path"]:
+		var at := Vector2(p[0] - start[0], -(p[1] - start[1]))
+		# as far apart as the path's own points, which the smoothing goes by
+		if lap.is_empty() or lap[-1].distance_to(at) >= PATH_STEP_M:
+			lap.append(at)
+	return _without_lining_up(lap)
+
+
+# The lap up to where the kart first came back into the circle, if it then stayed
+# near it until the finish: driving past the start and back to line up would
+# otherwise fold the road over itself
+func _without_lining_up(lap: Array[Vector2]) -> Array[Vector2]:
+	var farthest := 0
+	for i in lap.size():
+		if lap[i].length() > lap[farthest].length():
+			farthest = i
+	var near_from := lap.size()
+	while near_from - 1 > farthest and lap[near_from - 1].length() <= LINE_UP_RADIUS_M:
+		near_from -= 1
+	for i in range(near_from, lap.size()):
+		if lap[i].length() <= START_RADIUS_M:
+			return lap.slice(0, i + 1)
+	return lap
+
+
+# The tags in the frame fusion has in a race on this track: (0, 0) on the start
+# line, +y the way the karts face there, which is towards the curve's second
+# point (CarManager.cs)
+func _tags_in_track_frame(tag_map: Dictionary, curve: Curve3D) -> Dictionary:
+	var right := Vector2(-track_ahead.y, track_ahead.x)
+	var second := curve.get_point_position(1)
+	var ahead := (right * second.x - track_ahead * second.z).normalized()
+	right = Vector2(-ahead.y, ahead.x)
+	var start: Array = tag_map["start"]
+	# how far that turns fusion's frame, counter-clockwise
+	var turn := PI / 2.0 - atan2(-ahead.y, ahead.x)
+	var turned := Quaternion(0.0, 0.0, sin(turn / 2.0), cos(turn / 2.0))
+	for tag in tag_map["tags"].values():
+		var p: Array = tag["position_m"]
+		var from_start := Vector2(p[0] - start[0], -(p[1] - start[1])) - track_origin
+		tag["position_m"] = [from_start.dot(right), from_start.dot(ahead), p[2]]
+		var q: Array = tag["orientation_wxyz"]
+		var r := (turned * Quaternion(q[1], q[2], q[3], q[0])).normalized()
+		tag["orientation_wxyz"] = [r.w, r.x, r.y, r.z]
+		# (its x and y were for the old directions)
+		tag.erase("position_std_m")
+	tag_map.erase("start")
+	tag_map.erase("lap_path")
+	# JSON only has floats here; tag_map.py wants version 1
+	tag_map["version"] = int(tag_map["version"])
+	return tag_map
+
+
+func _save_tag_map(path: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		push_error("[TrackBuilder] couldn't save the tag map to %s" % path)
+		return
+	file.store_string(JSON.stringify(finished_tags, "  "))
+	print("[TrackBuilder] saved its tag map: tags ", ", ".join(finished_tags["tags"].keys()))
 
 
 # A file name for the track that isn't taken: the name with any characters a file
@@ -236,24 +457,29 @@ func _free_track_name(wanted: String) -> String:
 	return candidate
 
 
-# The path as a closed curve in the track's frame, in metres. The bits inside
+# The path in metres around the circle's centre, as (x, z)
+func _path_in_metres() -> Array[Vector2]:
+	var centre := start_circle.global_position
+	var lap: Array[Vector2] = []
+	for p in path_points:
+		lap.append(Vector2(p.x - centre.x, p.z - centre.z) / UNITS_PER_METRE)
+	return _without_lining_up(lap)
+
+
+# The lap (metres around the circle's centre) as a closed curve in the track's frame. The bits inside
 # the starting circle (out from its centre and back in) are left out, so where
 # the kart came back in joins straight onto where it left, however it came back:
 # a sharp corner there folds the road over itself. The track starts at the point
 # of that smoothed loop nearest the circle's centre, pointing along the loop (-Z),
 # with a point every TRACK_POINT_STEP_M
-func _track_curve() -> Curve3D:
-	var centre := start_circle.global_position
-	var radius := START_RADIUS_M * UNITS_PER_METRE
+func _track_curve(lap: Array[Vector2]) -> Curve3D:
 	var outside: Array[int] = []
-	for i in path_points.size():
-		if Vector2(path_points[i].x - centre.x, path_points[i].z - centre.z).length() > radius:
+	for i in lap.size():
+		if lap[i].length() > START_RADIUS_M:
 			outside.append(i)
-	# the loop from where the kart left the circle to where it came back, in
-	# metres around the circle's centre (the curve closes the gap between them)
-	var loop: Array[Vector2] = []
-	for i in range(outside[0], outside[-1] + 1):
-		loop.append(Vector2(path_points[i].x - centre.x, path_points[i].z - centre.z) / UNITS_PER_METRE)
+	# the loop from where the kart left the circle to where it came back (the
+	# curve closes the gap between them)
+	var loop: Array[Vector2] = lap.slice(outside[0], outside[-1] + 1)
 	var n := loop.size()
 
 	# smoothed: each point is the average of its neighbours within SMOOTH_M
@@ -288,6 +514,8 @@ func _track_curve() -> Curve3D:
 			first = k
 	var origin := even[first]
 	var ahead := (even[(first + 1) % count] - even[(first - 1 + count) % count]).normalized()
+	track_origin = origin
+	track_ahead = ahead
 	var right := Vector2(-ahead.y, ahead.x)
 	var points: Array[Vector2] = []
 	for k in count:
@@ -379,6 +607,16 @@ func _place_start_circle() -> void:
 	path_mode = PathMode.WAIT_EXIT
 	start_circle = _make_start_circle()
 	add_child(start_circle)
+	# the tag map's recording starts over with it
+	attempt += 1
+	if map_cmd != 0:
+		# a map still being made for the last lap: the new recording can't wait for it
+		var old_cmd := map_cmd
+		map_cmd = 0
+		NetworkReceiver.cancel_fusion_cmd(old_cmd)
+	recording_tags = player.IsXrpActive()
+	if recording_tags:
+		NetworkReceiver.send_fusion_cmd({"cmd": "record", "dir": ProjectSettings.globalize_path(RECORDING_DIR)})
 	var body := _kart_body()
 	var at := body.global_position if body else Vector3.ZERO
 	# just above the floor, so it isn't hidden in it

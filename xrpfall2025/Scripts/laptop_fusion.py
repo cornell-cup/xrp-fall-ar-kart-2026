@@ -65,6 +65,7 @@ os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = (
 os.environ["OPENCV_LOG_LEVEL"] = "ERROR"
 os.environ["AV_LOG_FORCE_NOCOLOR"] = "1"
 
+import ctypes
 import time
 import math
 import json
@@ -77,7 +78,16 @@ import numpy as np
 import cv2
 from pupil_apriltags import Detector
 
-import fusion_core as fusion_core
+# fusion_core.py (with car_model.py and ackermann_simple_ekf.py beside it) is found
+# by where it is, not by package name, so this runs whatever folder it's started
+# from: next to this file, or in its Scripts folder
+_here = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
+for _d in (_here, os.path.join(_here, "Scripts")):
+    if os.path.exists(os.path.join(_d, "fusion_core.py")) and _d not in sys.path:
+        sys.path.insert(0, _d)
+import fusion_core
+import tag_map
+import track_mapper
 
 """
 laptop_fusion.py
@@ -102,10 +112,8 @@ Architecture:
     us    --raw RGB frames---TCP:6001---------> Godot (video backdrop)
     us    --ar_tags JSON-----UDP:6002---------> Godot (AR overlays)
     us    --pose + covariance-UDP:6005--------> pose_overlay.py (optional)
-    us    --raw packets, tags-UDP:6006--------> Scripts/twin_record.py (optional)
+    us    --raw packets, tags-UDP:6006--------> Scripts/slam_record.py / twin_record.py (optional)
     Godot --gamepad bytes----UDP:4003---------> us --UDP:4002--> XRP
-    Godot --commands JSON----UDP:6007---------> us (Track Builder: reset, mapping, tag map)
-    us    --tag_seen JSON----UDP:6002---------> Godot (Track Builder, while mapping)
 """
 
 # ============================================================
@@ -127,7 +135,12 @@ SENSOR_PORT = 5005
 GODOT_HOST = "127.0.0.1"
 GODOT_POSE_PORT = 6000
 GODOT_VIDEO_PORT = 6001
+
 GODOT_AR_TAGS_PORT = 6002    # AR overlay events
+
+reset_pose = False
+tag_map_path = None
+
 # The estimate with its uncertainty, and the latest tag-only pose, as JSON, for
 # Scripts/pose_overlay.py (drawing the estimate over an overhead camera view).
 # Sent along with every pose to the game; nothing needs to be listening
@@ -140,12 +153,10 @@ DEBUG_POSE_PORT = 6005
 TWIN_TAP = True
 TWIN_TAP_PORT = 6006
 
+GODOT_JSON_PORT = 6007
+
 GAMEPAD_RELAY_PORT = 4003
 XRP_GAMEPAD_PORT = 4002
-# Commands from Godot (JSON): {"cmd": "reset_pose"} and
-# {"cmd": "state", "mapping": bool, "tags": [{"id", "x", "y", "z", "beta"}] or null}
-# (null = the built-in TAG_WORLD), for Track Builder tracks
-FUSION_CONTROL_PORT = 6007
 
 # This laptop locks onto the first XRP it hears and ignores any other XRP on the
 # network until that one has been silent this long; then it picks up whichever
@@ -169,15 +180,18 @@ TAG_FRESHNESS_S = 0.3
 # How often the status lines print (seconds).
 PRINT_EVERY_S = 2.0
 
-# Raw RGB to Godot is ~0.9 MB per frame and Godot decodes it on its main
-# thread. Cap it so a 60 fps camera doesn't slow the game down. The
-# detector still gets every frame.
 VIDEO_MAX_FPS = 30
 
 # fx, fy, cx, cy - for the camera's wide mode 
 Camera_params = [550.211, 548.004, 635.814, 359.188]
 # Side length of the tags' black square in metres (all the tags are printed this size)
 TAG_SIZE = 0.08576
+# Tags with IDs above this are ignored (stray detections). Raise it if the track
+# uses higher IDs
+MAX_TAG_ID = 31
+# Where each tag is on the track: made by Scripts/slam_build_map.py. If the file
+# isn't there, the hand-measured positions below (HAND_TAG_WORLD) are used
+TAG_MAP_FILE = os.path.join(_here, "tag_map.json")
 
 # Latest fused state and sensor values, for the status lines
 x = 0
@@ -229,6 +243,95 @@ trans_R_C = np.array([
 # robot frame from the camera frame, for where a seen tag is relative to the robot
 trans_C_R = np.linalg.inv(trans_R_C)
 
+def control_thread():
+    global reset_pose, tag_map_path, TAG_WORLD, latest_robot_pose_world
+    json_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    json_sock.bind((GODOT_HOST, GODOT_JSON_PORT))      
+    json_sock.settimeout(0.5) 
+    last_done = None   # (sender, seq) of the last command done
+    ok = True          # whether that command worked
+    building = None    # (sender, seq) of the build_map command being worked on, and its thread
+    build_thread = None
+
+    while running:
+        try:
+            data, addr = json_sock.recvfrom(4096)
+        except socket.timeout:
+            continue
+        try:
+            msg = json.loads(data)
+            seq = msg["seq"]
+            cmd = msg["cmd"]
+        except (ValueError, KeyError, TypeError):
+            json_sock.sendto(json.dumps({"ok": False}).encode(), addr)
+            continue
+
+        # message format
+        # cmd: command for laptop fusion from godot
+        # seq: ack reponse
+        # start: reset to (0, 0) facing forward
+        #   tag_map: json file location, "default" (the tags loaded at launch) or null (no tags)
+        # record (dir: the folder to record in), lap_start, lap_end, build_map:
+        #   the Track Builder's tag map, see track_mapper.py
+
+        if last_done == (addr, seq):
+            pass   # a resend of a command already done only needs its ack again
+        elif cmd == "start":
+            tag_map_path = msg.get("tag_map")
+            ok = True
+            if tag_map_path == "default":
+                new_tags = DEFAULT_TAG_WORLD
+            elif tag_map_path is None:
+                new_tags = {}
+            else:
+                try:
+                    new_tags = tag_map.load(tag_map_path)[0]
+                except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+                    print(f"[Tags] Couldn't read {tag_map_path} ({e}); driving without tags")
+                    new_tags, ok = {}, False
+            # with the last tag pose cleared, as it was worked out from the old tags
+            with latest_robot_pose_lock:
+                TAG_WORLD = new_tags
+                latest_robot_pose_world = None
+            print(f"[Tags] Start: tag map {tag_map_path}, using tags {sorted(new_tags)}")
+            reset_pose = True
+            while reset_pose and running:
+                time.sleep(0.005)
+        elif cmd == "record":
+            try:
+                mapper.start(msg["dir"], camera_mounting(), fusion_config())
+                ok = True
+            except (OSError, KeyError, TypeError) as e:
+                print(f"[Map] Couldn't start recording: {e}")
+                ok = False
+        elif cmd == "lap_start":
+            mapper.lap_start()
+            ok = True
+        elif cmd == "lap_end":
+            mapper.lap_end()
+            ok = True
+        elif cmd == "build_map":
+            # takes a few seconds, so it has its own thread; the game keeps
+            # resending until it's done, and is told it's being worked on
+            if building != (addr, seq):
+                building = (addr, seq)
+                build_thread = threading.Thread(target=mapper.build, daemon=True)
+                build_thread.start()
+            if build_thread.is_alive():
+                json_sock.sendto(json.dumps({"busy": seq}).encode(), addr)
+                continue
+            ok = mapper.ok
+        else:
+            ok = False
+        last_done = (addr, seq)
+
+        json_sock.sendto(json.dumps({"ack": seq, "ok": ok}).encode(), addr)
+
+
+
+
+
+
 def gate_beta(x1, y1, x2, y2):
     """A tag's facing angle from its gate's two ends: (cos b, -sin b) is the
     direction from end 1 to end 2 (the tag frame's x axis on the floor), so the
@@ -268,7 +371,7 @@ trans_g_H_tag0 = np.array([
     [0, 0,        0,          1],
 ])
 
-x1_tag3, y1_tag3, x2_tag3, y2_tag3 = -0.9991, 0.4546, 0.9991, 0.3709   # was -1, 0.41275, 1, 0.41275; turned 2.4° to match 4 runs of tag readings (Dec 4)
+x1_tag3, y1_tag3, x2_tag3, y2_tag3 = -0.9991, 0.4546, 0.9991, 0.3709
 x3_tag3, y3_tag3 = (x1_tag3+x2_tag3)/2, (y1_tag3+y2_tag3)/2
 h4_tag3 = 0.352425
 beta_tag3 = gate_beta(x1_tag3, y1_tag3, x2_tag3, y2_tag3)
@@ -313,7 +416,7 @@ trans_g_H_tag2 = np.array([
     [0, 0,        0,          1],
 ])
 
-x1_tag2, y1_tag2, x2_tag2, y2_tag2 = 0.7264, -1.7566, -0.7454, -0.4024   # was 0.69758178, -1.78660678, -0.71663178, -0.37239322; turned -2.4° to match 4 runs of tag readings (Dec 4)
+x1_tag2, y1_tag2, x2_tag2, y2_tag2 = 0.7264, -1.7566, -0.7454, -0.4024   
 x3_tag2, y3_tag2 = (x1_tag2+x2_tag2)/2, (y1_tag2+y2_tag2)/2
 h4_tag2 = 0.11324
 beta_tag2 = gate_beta(x1_tag2, y1_tag2, x2_tag2, y2_tag2)
@@ -424,8 +527,9 @@ print(f"[Transforms] beta_tag4 = {math.degrees(beta_tag4):.1f}")
 
 
 
-# Each tag's place on the track (tag frame -> world), by tag ID
-TAG_WORLD = {
+# Each tag's place on the track (tag frame -> world), by tag ID, as measured by
+# hand. Used only when there's no TAG_MAP_FILE
+HAND_TAG_WORLD = {
     0: trans_G_A_tag0,
     1: trans_G_A_tag1,
     2: trans_G_A_tag2,
@@ -433,27 +537,29 @@ TAG_WORLD = {
     4: trans_G_A_tag4,
     5: trans_G_A_tag5,
 }
-# The tags above, for going back to them after a Track Builder track
-DEFAULT_TAG_WORLD = dict(TAG_WORLD)
+# The hand-measured map as a file too (once), to compare with a SLAM map:
+# python Scripts/slam_build_map.py ... --compare tag_map_hand.json
+_hand_path = os.path.join(_here, "tag_map_hand.json")
+if not os.path.exists(_hand_path):
+    try:
+        tag_map.save(_hand_path, {k: {"T": v, "size_m": TAG_SIZE} for k, v in HAND_TAG_WORLD.items()},
+                     source="hand-measured (laptop_fusion.py HAND_TAG_WORLD)")
+    except OSError:
+        pass
 
-
-def tag_world_from(x, y, z, beta):
-    """A tag frame -> world transform for an upright tag whose centre is at
-    (x, y, z) in metres, facing gate_beta() angle beta (the same form as the
-    gates above, with the tag centre given directly)."""
-    c, s = np.cos(beta), np.sin(beta)
-    return np.array([
-        [ c, 0, s, x],
-        [-s, 0, c, y],
-        [ 0, -1, 0, z],
-        [ 0, 0, 0, 1],
-    ])
+# Each tag's place on the track (tag frame -> world), by tag ID: from the map
+# file if there is one, else the hand-measured positions
+DEFAULT_TAG_WORLD = tag_map.load_tag_world(TAG_MAP_FILE, fallback=HAND_TAG_WORLD, tag_size=TAG_SIZE)
+# The tags in use now: Godot's "start" command changes them to the track's (control_thread)
+TAG_WORLD = DEFAULT_TAG_WORLD
 
 
 # ============================================================
 # EKF
 # ============================================================
-WHEEL_RADIUS = 0.04176   # meters (wheel diameter / 2)
+# meters (wheel diameter / 2). From three laps mapped with tags (slam_build_map.py),
+# which all came out 6% longer than the encoders said with 0.037
+WHEEL_RADIUS = 0.0393
 CAR_WIDTH  = 0.11928   # meters between the two driven wheels (measured)
 # Distance between the front and rear axles, in metres (the EKF's L, measured)
 WHEELBASE = 0.13643
@@ -468,9 +574,6 @@ TAG_POINT_AHEAD_OF_REAR_AXLE_M = 0.03513
 # axle. Default: the same point the tags locate (what was sent before). For the
 # middle of the kart between the axles, use WHEELBASE / 2
 OUTPUT_POINT_AHEAD_OF_REAR_AXLE_M = TAG_POINT_AHEAD_OF_REAR_AXLE_M
-# Servo angle the kart drives straight at (STEER_CENTER_DEG in xrp_raw_sensors.py;
-# must match, or the model thinks a straight drive is a turn and the estimate drifts)
-SERVO_CENTER_DEG = 100.0
 # Steering ratio, from the turning circle measured at full lock (servo
 # FULL_LOCK_SERVO_DEG from SERVO_CENTER_DEG, STEER_RANGE_DEG in xrp_raw_sensors.py):
 # the diameter of the circle the middle of the rear axle drove. The front wheels'
@@ -480,11 +583,36 @@ SERVO_CENTER_DEG = 100.0
 FULL_LOCK_TURN_DIAMETER_M = 0.75
 FULL_LOCK_SERVO_DEG = 40.0
 STEER_RATIO = math.degrees(math.atan(WHEELBASE / (FULL_LOCK_TURN_DIAMETER_M / 2))) / FULL_LOCK_SERVO_DEG
+# The same, separately for left (counter-clockwise) and right turns: steering
+# linkages often turn the wheels further one way than the other, so the kart
+# turns tighter one way. Measure each from its own full-lock circle like
+# STEER_RATIO, or find them in Scripts/twin_replay.py (sliders, or
+# --fit STEER_RATIO_LEFT,STEER_RATIO_RIGHT). Equal to STEER_RATIO = symmetric
+STEER_RATIO_LEFT = STEER_RATIO
+STEER_RATIO_RIGHT = 0.5176
 # Which way the kart turns when the servo is below 90°: +1 = clockwise (right),
 # -1 = counter-clockwise (left). Steering right sets the servo below 90° (see
 # xrp_raw_sensors.py) and turns the kart right, so +1. If the fused heading
 # turns the opposite way to the real kart, flip it
 STEER_SIGN = 1.0
+# The servo angle (degrees) at which the kart actually drives straight. 90 in
+# theory, but trim in the steering linkage moves it: if the kart drifts to one
+# side with the servo at 90, this is the angle that drives straight. Find it in
+# Scripts/twin_replay.py (slider, or --fit SERVO_CENTER_DEG), or by trying servo
+# angles until the kart holds a straight line
+SERVO_CENTER_DEG = 100.0
+# Rear-wheel slip in turns, 0..1: how much faster the wheels (and so the
+# encoders) turn than the kart moves in a turn. Without a differential (both rear
+# wheels at the same speed) the inner wheel slipped and this was ~1. With the
+# XRP's electronic differential (DIFF_GAIN below) it should be ~0; if a fit in
+# Scripts/twin_replay.py (--fit TURN_SLIP) still finds more, the differential's
+# split doesn't match the real turns (check the XRP's steering settings)
+TURN_SLIP = 0.0
+# The XRP's electronic differential: DIFF_GAIN in xrp_raw_sensors.py, which
+# drives each rear wheel at the speed its path through a turn needs. Must match
+# the XRP: the model uses it for the outer wheel's speed limit, which slows the
+# kart in sharp full-throttle turns. 0 = no differential
+DIFF_GAIN = 1.0
 # Throttle 1.0 = this many wheel RPM (MAX_DRIVE_RPM in xrp_raw_sensors.py; must match)
 XRP_MAX_RPM = 120
 XRP_MAX_SPEED = XRP_MAX_RPM / 60.0 * 2 * math.pi * WHEEL_RADIUS   # m/s
@@ -508,21 +636,22 @@ SPEED_RESPONSE = 10.0
 #     NIS ran far above 3
 # Previous values: MODEL_POS_VAR 0.0075, ENCODER_SPEED_VAR 0.02, IMU_HEADING_VAR
 # 6.5e-5, camera 1e-4 / 3e-3 (the old defaults in ackermann_simple_ekf)
-MODEL_POS_VAR = 1e-3            # m^2/s at full speed
-MODEL_HEADING_VAR = 0.0075      # rad^2/s at full speed
-MODEL_SPEED_VAR = 0.25          # (m/s)^2/s
-ENCODER_SPEED_VAR = 1e-4        # (m/s)^2   (~1 cm/s)
+MODEL_POS_VAR = 0.001161            # m^2/s at full speed
+MODEL_HEADING_VAR = 0.00302      # rad^2/s at full speed
+MODEL_SPEED_VAR = 0.04246          # (m/s)^2/s
+ENCODER_SPEED_VAR = 0.001189        # (m/s)^2   (~1 cm/s)
 ENCODER_YAW_RATE_VAR = 3.0      # (rad/s)^2
-IMU_HEADING_VAR = 1e-6          # rad^2     (~0.06 deg)
+IMU_HEADING_VAR = 6.516e-07          # rad^2     (~0.06 deg)
 # Tag pose noise at TAG_NOISE_REF_M or nearer (scaled up farther away). If the
 # camera NIS in pose_overlay.py's table still averages well above 3, raise
 # these; if far below, lower them
-CAMERA_POS_VAR = 0.04 ** 2      # m^2       (4 cm)
-CAMERA_HEADING_VAR = math.radians(6) ** 2   # rad^2   (6 deg)
-# Also correct from the difference between the two rear wheels' speeds? The XRP
-# drives both rear motors at the same commanded speed, so they barely differ even
-# in a turn, which would read as "not turning" and pull the speed down in every
-# turn. Turn it on only if the rear wheels can turn at different speeds
+CAMERA_POS_VAR = 0.002291      # m^2       (4 cm)
+CAMERA_HEADING_VAR = 0.004699   # rad^2   (6 deg)
+# Also correct from the difference between the two rear wheels' speeds? With the
+# XRP's differential the wheels do turn at different speeds, but mostly because
+# the XRP sets that split from the servo angle itself: it repeats the steering
+# model rather than measuring the turn independently. Leave off unless a test in
+# Scripts/twin_replay.py shows it helps (the IMU measures turning directly)
 ENCODER_YAW_RATE = False
 # The XRP's ticks_ms() wraps around at this
 XRP_TICKS_PERIOD_MS = 1 << 30
@@ -538,8 +667,16 @@ XRP_TICKS_PERIOD_MS = 1 << 30
 # decode). Matching tag poses to the filter's past at the wrong time makes the
 # estimate lag or lead while driving
 CAMERA_LATENCY_S = 0.27
-# How much of the filter's recent past is kept for that comparison
+# How much of the filter's recent past is kept for that comparison (must be more
+# than CAMERA_LATENCY_S)
 POSE_HISTORY_S = 1.0
+# How a tag pose is matched to the filter's past. True: the filter goes back to
+# when the frame was taken, applies the tag there (compared with the estimate at
+# that moment), then re-runs every encoder and IMU packet since on top of it, so
+# the correction carries forward through the real sensor data. False: the tag is
+# moved on by however far the filter thinks it has moved since and applied now
+# (cheaper, and what fusion did before). Both use CAMERA_LATENCY_S
+TAG_RERUN = False
 # A small or far tag's angle can flip between two answers ~12° apart. A tag
 # heading further than this from the estimate's is ignored as probably flipped...
 TAG_HEADING_GATE_DEG = 6.0
@@ -574,12 +711,12 @@ CAMERA_RESYNC_S = 1.0
 # Tags farther than this from the kart are ignored: their position readings were
 # several cm off at 1.2 m and ~15 cm at 1.8 m, while within 1 m they agreed with
 # the estimate to ~1 cm
-MAX_TAG_DISTANCE_M = 1.0
+MAX_TAG_DISTANCE_M = 1.005
 # Closer than that, the farther a tag the less it's trusted: the camera noise
 # (Qc in ackermann_simple_ekf) is multiplied by (distance / TAG_NOISE_REF_M)^2,
 # since a camera's position error grows roughly with distance squared. Tags
 # nearer than TAG_NOISE_REF_M use Qc as it is (at 1 m: about 2x the noise)
-TAG_NOISE_REF_M = 0.7
+TAG_NOISE_REF_M = 0.2
 # Added to the XRP's IMU heading; tags adjust it gradually to correct gyro drift
 imu_heading_offset = 0.0
 # The XRP's IMU heading changes are multiplied by this. If its gyro under-counts
@@ -600,18 +737,34 @@ STILL_AFTER_S = 0.3
 
 def fusion_config():
     """The settings above that fusion_core.FusionCore uses, by name."""
-    return {k: globals()[k] for k in fusion_core.CONFIG_KEYS}
+    # (any not defined here use fusion_core.DEFAULT_CONFIG's value)
+    return {k: globals()[k] for k in fusion_core.CONFIG_KEYS if k in globals()}
 
 
 _twin_tap_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 
 
+# Records the Track Builder's laps and makes their tag maps (see control_thread)
+mapper = track_mapper.TrackMapper()
+
+
+def camera_mounting():
+    """How the camera sits on the kart, for turning detections into tag poses."""
+    return {"trans_R_C": trans_R_C.tolist(), "tag_size": TAG_SIZE, "camera_params": list(Camera_params),
+            "tag_point_ahead_m": TAG_POINT_AHEAD_OF_REAR_AXLE_M}
+
+
 def twin_tap(kind, t, **data):
-    """Sends one event to TWIN_TAP_PORT for Scripts/twin_record.py."""
+    """Sends one event to TWIN_TAP_PORT for Scripts/twin_record.py, and to the
+    Track Builder's recording if there's one going."""
+    data["kind"], data["t"] = kind, t
+    try:
+        mapper.tap(data)
+    except (OSError, TypeError, ValueError) as e:
+        print(f"[Map] Recording error: {e}")
     if not TWIN_TAP:
         return
     try:
-        data["kind"], data["t"] = kind, t
         _twin_tap_sock.sendto(json.dumps(data).encode(), ("127.0.0.1", TWIN_TAP_PORT))
     except (OSError, TypeError, ValueError):
         pass   # nothing listening is fine
@@ -667,19 +820,6 @@ xrp_last_seen = 0.0
 
 running = True
 
-# ---- Track Builder (commands from Godot on FUSION_CONTROL_PORT) ----
-# Mapping: the Track Builder is recording a new track. Tags don't correct the
-# estimate (where they are is what's being measured); each one seen is sent to
-# Godot with where it is in the world instead
-mapping_mode = False
-# Set by a "reset_pose" command; the sensor thread starts the filter over at
-# the origin, facing forward (90°), on its next packet
-reset_pose_requested = False
-# The sensor thread's FusionCore, so the detector can read the filter's recent
-# past (pose_history) to place the tags it sees while mapping
-fusion_core_ref = None
-# The tag map Godot last sent (None = DEFAULT_TAG_WORLD), so it's only rebuilt on a change
-_current_tag_map_msg = None
 
 
 # ============================================================
@@ -716,6 +856,30 @@ def find_pi():
             except OSError:
                 pass
     return None
+
+
+def high_priority():
+    """Puts the calling thread at macOS's highest ordinary priority (what it gives
+    the app in use). Without it, when the laptop is busy (the game, the editor),
+    the threads here were sometimes left waiting for up to a second, which showed
+    as lag spikes in the kart's position and controls."""
+    if sys.platform != "darwin":
+        return
+    try:
+        # 0x21 = QOS_CLASS_USER_INTERACTIVE
+        ctypes.CDLL(None).pthread_set_qos_class_self_np(0x21, 0)
+    except (OSError, AttributeError) as e:
+        print(f"[Priority] Couldn't raise a thread's priority: {e}")
+
+
+def start_thread(target, name=None):
+    """A daemon thread at high priority."""
+    def run():
+        high_priority()
+        target()
+    thread = threading.Thread(target=run, daemon=True, name=name or target.__name__)
+    thread.start()
+    return thread
 
 
 def grabber_thread():
@@ -783,7 +947,16 @@ def detector_thread():
                 camera_params=Camera_params, tag_size=TAG_SIZE,
             )
 
-        valid = [t for t in results if 0 <= t.tag_id <= 7]
+        valid = [t for t in results if 0 <= t.tag_id <= MAX_TAG_ID]
+
+        # every tag in view, as the detector saw it (tag pose in the camera frame),
+        # for Scripts/slam_record.py to build the tag map from
+        if valid:
+            twin_tap("detections", time.time(), frame_time=frame_time, tags=[
+                {"id": int(t.tag_id), "R": np.asarray(t.pose_R).tolist(),
+                 "t": [float(v) for v in np.asarray(t.pose_t).ravel()],
+                 "margin": float(t.decision_margin), "err": float(t.pose_err)}
+                for t in valid])
 
         # ---- Build per-tag overlay info ----
         # The AR side just needs the corners so it can position labels
@@ -804,14 +977,11 @@ def detector_thread():
             latest_visible_tags = overlay_tags
             latest_visible_tags_time = time.time()
 
-        # ---- Track Builder: where each tag seen is in the world ----
-        if mapping_mode and valid:
-            send_mapped_tags(valid, frame_time)
-
         # ---- Localization update from closest tag ----
-        if valid and not mapping_mode:
+        if valid:
             tag = min(valid, key=lambda t: abs(t.pose_t[2][0]))
-            trans_G_A = TAG_WORLD.get(tag.tag_id)
+            tags_used = TAG_WORLD
+            trans_G_A = tags_used.get(tag.tag_id)
             if trans_G_A is not None:
                 trans_C_A = np.identity(4)
                 trans_C_A[:3, :3] = tag.pose_R
@@ -832,7 +1002,9 @@ def detector_thread():
                         "rel_x": float(rel[0]), "rel_y": float(rel[1]),
                     }
                     with latest_robot_pose_lock:
-                        latest_robot_pose_world = new_pose
+                        # not if the tags were changed while this was worked out
+                        if tags_used is TAG_WORLD:
+                            latest_robot_pose_world = new_pose
                     twin_tap("tag", time.time(), pose=new_pose)
                 except np.linalg.LinAlgError:
                     pass
@@ -842,98 +1014,12 @@ def detector_thread():
         if now - fps_t >= PRINT_EVERY_S:
             fps_n = int(fps_n / (now - fps_t))   # report per second
             tag_str = "no tag"
-            if latest_robot_pose_world:
-                age = now - latest_robot_pose_world["time"]
-                tag_str = f"tag {latest_robot_pose_world['tag_id']} ({'fresh' if age < TAG_FRESHNESS_S else f'STALE {age:.1f}s'})"
+            last_pose = latest_robot_pose_world
+            if last_pose:
+                age = now - last_pose["time"]
+                tag_str = f"tag {last_pose['tag_id']} ({'fresh' if age < TAG_FRESHNESS_S else f'STALE {age:.1f}s'})"
             print(f"[Detect] {fps_n} fps | {tag_str}")
             fps_n = 0; fps_t = now
-
-
-_mapped_tags_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-
-
-def send_mapped_tags(tags, frame_time):
-    """Track Builder: sends Godot where each tag in this frame is in the world,
-    from where the filter had the kart when the frame was taken (the estimate
-    runs on the encoders and IMU alone while mapping). Tags farther than
-    MAX_TAG_DISTANCE_M are skipped, as their readings are several cm off."""
-    core = fusion_core_ref
-    history = list(core.pose_history) if core is not None else []
-    if not history:
-        return
-    taken = frame_time - CAMERA_LATENCY_S
-    _, rx, ry, rth = min(history, key=lambda h: abs(h[0] - taken))
-    c, s = math.cos(rth), math.sin(rth)
-    # the robot frame the tag transforms use sits this far ahead of the rear axle
-    d = TAG_POINT_AHEAD_OF_REAR_AXLE_M
-    trans_G_R = np.array([
-        [c, -s, 0, rx + d * c],
-        [s,  c, 0, ry + d * s],
-        [0,  0, 1, 0],
-        [0,  0, 0, 1],
-    ])
-    for tag in tags:
-        trans_C_A = np.identity(4)
-        trans_C_A[:3, :3] = tag.pose_R
-        trans_C_A[:3, 3] = tag.pose_t[:, 0]
-        trans_R_A = trans_C_R @ trans_C_A
-        dist = math.hypot(trans_R_A[0, 3], trans_R_A[1, 3])
-        if dist > MAX_TAG_DISTANCE_M:
-            continue
-        trans_G_A = trans_G_R @ trans_R_A
-        msg = {
-            "type": "tag_seen", "id": int(tag.tag_id),
-            "x": float(trans_G_A[0, 3]), "y": float(trans_G_A[1, 3]), "z": float(trans_G_A[2, 3]),
-            # the facing, as in gate_beta() / tag_world_from()
-            "beta": math.atan2(-trans_G_A[1, 0], trans_G_A[0, 0]),
-            "dist": dist,
-        }
-        try:
-            _mapped_tags_sock.sendto(json.dumps(msg).encode(), (GODOT_HOST, GODOT_AR_TAGS_PORT))
-        except OSError:
-            pass
-
-
-def control_thread():
-    """Commands from Godot's Track Builder and race loader (FUSION_CONTROL_PORT)."""
-    global mapping_mode, reset_pose_requested, _current_tag_map_msg
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        sock.bind(("127.0.0.1", FUSION_CONTROL_PORT))
-    except OSError as e:
-        print(f"[Control] could not listen on {FUSION_CONTROL_PORT} ({e}); Track Builder tracks won't work")
-        return
-    sock.settimeout(0.5)
-    print(f"[Control] Listening for Godot commands on UDP {FUSION_CONTROL_PORT}")
-    while running:
-        try:
-            data, _ = sock.recvfrom(65536)
-            msg = json.loads(data.decode("utf-8"))
-        except socket.timeout:
-            continue
-        except (OSError, ValueError) as e:
-            print("[Control] bad command:", e)
-            continue
-        cmd = msg.get("cmd")
-        if cmd == "reset_pose":
-            reset_pose_requested = True
-            print("[Control] pose reset to the start line")
-        elif cmd == "state":
-            mapping = bool(msg.get("mapping", False))
-            if mapping != mapping_mode:
-                mapping_mode = mapping
-                print(f"[Control] mapping {'ON: tags are placed, not used' if mapping else 'off'}")
-            tags = msg.get("tags")
-            if tags != _current_tag_map_msg:
-                _current_tag_map_msg = tags
-                new_map = DEFAULT_TAG_WORLD if tags is None else {
-                    int(t["id"]): tag_world_from(float(t["x"]), float(t["y"]), float(t["z"]), float(t["beta"]))
-                    for t in tags}
-                TAG_WORLD.clear()
-                TAG_WORLD.update(new_map)
-                print(f"[Control] tag map: {'built-in' if tags is None else 'track builder'} "
-                      f"(tags {sorted(TAG_WORLD)})")
-    sock.close()
 
 
 # ============================================================
@@ -981,7 +1067,7 @@ def sensor_ekf_thread():
     (fusion_core.FusionCore: which XRP to follow, the EKF's predict and
     corrections, the tag poses), then publishes the result."""
     global latest_fused, x, y, theta, speed, enc_l, enc_r, heading, xrp_ip, xrp_last_seen
-    global pose_w, total_turned_raw, total_driven_m, imu_heading_offset
+    global pose_w, total_turned_raw, total_driven_m, imu_heading_offset, reset_pose
     print("[DEBUG] Entered sensor_ekf_thread()", flush=True)
 
     sensor_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -989,12 +1075,16 @@ def sensor_ekf_thread():
     sensor_sock.settimeout(0.5)
     print(f"[Sensor] Listening for XRP encoder and IMU packets on UDP {SENSOR_PORT}")
 
-    global fusion_core_ref, reset_pose_requested, latest_robot_pose_world
     core = fusion_core.FusionCore(fusion_config())
-    fusion_core_ref = core
     last_config_tap = 0.0
 
     while running:
+        if reset_pose:
+            core.ekf = None
+            # nothing is sent to the game until the next packet's fresh pose
+            with latest_fused_lock:
+                latest_fused = None
+            reset_pose = False
         try:
             data, addr = sensor_sock.recvfrom(256)
         except socket.timeout:
@@ -1006,14 +1096,6 @@ def sensor_ekf_thread():
         except UnicodeDecodeError:
             continue
 
-        # Track Builder: the kart is at the start line, so the filter starts over
-        # there (the next packet re-creates it at the origin, facing 90°)
-        if reset_pose_requested:
-            reset_pose_requested = False
-            core.ekf = None
-            with latest_robot_pose_lock:
-                latest_robot_pose_world = None
-
         with latest_robot_pose_lock:
             tag_pose = latest_robot_pose_world
 
@@ -1021,6 +1103,7 @@ def sensor_ekf_thread():
         # pose it was fused with (and the settings now and then)
         if now - last_config_tap >= 2.0:
             twin_tap("config", now, config=core.cfg)
+            twin_tap("camera", now, **camera_mounting())
             last_config_tap = now
         twin_tap("sensor", now, text=text, ip=addr[0],
                  tag_time=None if tag_pose is None else tag_pose["time"])
@@ -1186,19 +1269,19 @@ def send_debug_pose(sock, fused):
 def main():
     global running
 
+    high_priority()   # this thread sends the poses to the game
     pose_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     print(f"[Pose] Will send fused state to {GODOT_HOST}:{GODOT_POSE_PORT}")
 
-    threading.Thread(target=grabber_thread, daemon=True).start()
-    threading.Thread(target=detector_thread, daemon=True).start()
-    threading.Thread(target=godot_video_server_thread, daemon=True).start()
-    threading.Thread(target=gamepad_relay_thread, daemon=True).start()
-    threading.Thread(target=ar_tags_thread, daemon=True).start()
-    threading.Thread(target=control_thread, daemon=True).start()
+    start_thread(grabber_thread)
+    start_thread(detector_thread)
+    start_thread(godot_video_server_thread)
+    start_thread(gamepad_relay_thread)
+    start_thread(ar_tags_thread)
+    start_thread(control_thread)
 
-    sensor_thread = threading.Thread(target=sensor_ekf_thread, daemon=True, name="SensorEKF")
     print("[DEBUG] Starting sensor thread", flush=True)
-    sensor_thread.start()
+    sensor_thread = start_thread(sensor_ekf_thread, name="SensorEKF")
     print("[DEBUG] Sensor thread started:", sensor_thread.is_alive(), flush=True)
 
     sent_count = 0

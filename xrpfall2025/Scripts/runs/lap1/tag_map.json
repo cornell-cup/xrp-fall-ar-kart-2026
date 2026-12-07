@@ -1,0 +1,261 @@
+{
+  "version": 1,
+  "world_frame": "fusion map frame: x, y on the floor in metres, z up; the kart starts at (0, 0) facing +y (90 deg)",
+  "tag_frame": "pupil_apriltags: origin at the tag centre, x right and y down as seen from in front, z into the tag (away from a camera facing it)",
+  "family": "tag36h11",
+  "source": "slam_build_map.py, lap1 (2026-12-06 16:31)",
+  "tags": {
+    "0": {
+      "size_m": 0.08576,
+      "position_m": [
+        0.4885,
+        1.23558,
+        0.21872
+      ],
+      "orientation_wxyz": [
+        0.511544,
+        -0.496586,
+        -0.493998,
+        0.497685
+      ],
+      "position_std_m": [
+        0.03796,
+        0.03584,
+        0.00276
+      ],
+      "angle_std_deg": 1.254,
+      "observations": 74
+    },
+    "1": {
+      "size_m": 0.08576,
+      "position_m": [
+        -1.65773,
+        -1.19998,
+        0.02039
+      ],
+      "orientation_wxyz": [
+        0.139767,
+        -0.132849,
+        -0.701878,
+        0.685699
+      ],
+      "position_std_m": [
+        0.03069,
+        0.03385,
+        0.00224
+      ],
+      "angle_std_deg": 1.16,
+      "observations": 102
+    },
+    "2": {
+      "size_m": 0.08576,
+      "position_m": [
+        -0.18176,
+        3.31588,
+        0.02196
+      ],
+      "orientation_wxyz": [
+        0.680885,
+        -0.681551,
+        -0.188798,
+        0.190366
+      ],
+      "position_std_m": [
+        0.04315,
+        0.02813,
+        0.00173
+      ],
+      "angle_std_deg": 1.086,
+      "observations": 120
+    },
+    "3": {
+      "size_m": 0.08576,
+      "position_m": [
+        0.00265,
+        0.71209,
+        0.22056
+      ],
+      "orientation_wxyz": [
+        0.718785,
+        -0.69477,
+        -0.019073,
+        0.016705
+      ],
+      "position_std_m": [
+        0.00317,
+        0.00284,
+        0.0009
+      ],
+      "angle_std_deg": 0.336,
+      "observations": 754
+    },
+    "4": {
+      "size_m": 0.08576,
+      "position_m": [
+        -2.15059,
+        -0.36733,
+        0.00932
+      ],
+      "orientation_wxyz": [
+        0.340445,
+        -0.328792,
+        -0.637439,
+        0.608
+      ],
+      "position_std_m": [
+        0.02996,
+        0.04069,
+        0.00235
+      ],
+      "angle_std_deg": 1.166,
+      "observations": 90
+    },
+    "5": {
+      "size_m": 0.08576,
+      "position_m": [
+        1.03973,
+        3.94862,
+        0.0162
+      ],
+      "orientation_wxyz": [
+        0.606094,
+        -0.621144,
+        0.351789,
+        -0.35082
+      ],
+      "position_std_m": [
+        0.05395,
+        0.03838,
+        0.00219
+      ],
+      "angle_std_deg": 1.262,
+      "observations": 99
+    },
+    "6": {
+      "size_m": 0.08576,
+      "position_m": [
+        2.15853,
+        3.01193,
+        0.10507
+      ],
+      "orientation_wxyz": [
+        0.472521,
+        -0.557267,
+        0.48314,
+        -0.482445
+      ],
+      "position_std_m": [
+        0.04447,
+        0.05304,
+        0.00227
+      ],
+      "angle_std_deg": 1.274,
+      "observations": 97
+    },
+    "7": {
+      "size_m": 0.08576,
+      "position_m": [
+        1.98927,
+        1.77475,
+        0.08816
+      ],
+      "orientation_wxyz": [
+        0.375786,
+        -0.361154,
+        0.606565,
+        -0.60036
+      ],
+      "position_std_m": [
+        0.0383,
+        0.05014,
+        0.0023
+      ],
+      "angle_std_deg": 1.214,
+      "observations": 97
+    },
+    "8": {
+      "size_m": 0.08576,
+      "position_m": [
+        1.32702,
+        1.24311,
+        0.0694
+      ],
+      "orientation_wxyz": [
+        0.109117,
+        -0.116406,
+        0.693924,
+        -0.702149
+      ],
+      "position_std_m": [
+        0.03843,
+        0.04254,
+        0.00229
+      ],
+      "angle_std_deg": 1.19,
+      "observations": 95
+    },
+    "9": {
+      "size_m": 0.08576,
+      "position_m": [
+        -2.05856,
+        0.78371,
+        0.0663
+      ],
+      "orientation_wxyz": [
+        0.60254,
+        -0.563192,
+        -0.390411,
+        0.409071
+      ],
+      "position_std_m": [
+        0.03496,
+        0.04074,
+        0.00242
+      ],
+      "angle_std_deg": 1.195,
+      "observations": 86
+    },
+    "10": {
+      "size_m": 0.08576,
+      "position_m": [
+        -1.02468,
+        -1.67109,
+        0.11291
+      ],
+      "orientation_wxyz": [
+        0.097285,
+        -0.112232,
+        -0.687236,
+        0.711088
+      ],
+      "position_std_m": [
+        0.03369,
+        0.02658,
+        0.00266
+      ],
+      "angle_std_deg": 1.209,
+      "observations": 77
+    },
+    "11": {
+      "size_m": 0.08576,
+      "position_m": [
+        -0.20496,
+        -1.43159,
+        0.07119
+      ],
+      "orientation_wxyz": [
+        0.271818,
+        -0.263432,
+        0.634128,
+        -0.67424
+      ],
+      "position_std_m": [
+        0.02974,
+        0.02144,
+        0.00249
+      ],
+      "angle_std_deg": 1.144,
+      "observations": 85
+    }
+  }
+}

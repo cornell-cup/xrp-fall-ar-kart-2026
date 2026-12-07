@@ -1,0 +1,22 @@
+[BOOT] python=/Users/rishiyennu/anaconda3/envs/ar-kart/bin/python cwd=/Users/rishiyennu/Desktop/xrpfall2025/xrpfall2025 argv=['Scripts/laptop_fusion.py', '127.0.0.1'] log=/Users/rishiyennu/Desktop/xrpfall2025/xrpfall2025/Scripts/laptop_fusion.log
+[Transforms] beta_tag3 = 2.4
+[Transforms] beta_tag0 = 180.0
+[Transforms] beta_tag2 = -137.4
+[Transforms] beta_tag1 = 45.0
+[Transforms] beta_tag5 = 164.4
+[Transforms] beta_tag4 = -17.7
+[Pose] Will send fused state to 127.0.0.1:6000
+[DEBUG] Starting sensor thread
+[AR] Broadcasting tag overlays to ('127.0.0.1', 6002)
+[Video] TCP server on 6001, waiting for Godot...
+[Gamepad] Control packets marked high priority
+[Gamepad] Relay listening on 127.0.0.1:4003, forwarding to XRP:4002
+[DEBUG] Entered sensor_ekf_thread()
+[DEBUG] Sensor thread started: True
+[Sensor] Listening for XRP encoder and IMU packets on UDP 5005
+[Camera] Pi not reachable at any of ['127.0.0.1'], retrying in 3s...
+[Sensor] enc_l=+0.000 enc_r=+0.000 rev | heading=+0.0° | since start: turned +0.0° (IMU, raw), drove 0.000 m (encoders) | 0 poses/s to game
+[EKF]    fused x=0.00 y=0.00 m th=+90° v=+0.00 m/s | no tag yet
+[Camera] Pi not reachable at any of ['127.0.0.1'], retrying in 3s...
+[Sensor] enc_l=+0.000 enc_r=+0.000 rev | heading=+0.0° | since start: turned +0.0° (IMU, raw), drove 0.000 m (encoders) | 0 poses/s to game
+[EKF]    fused x=0.00 y=0.00 m th=+90° v=+0.00 m/s | no tag yet

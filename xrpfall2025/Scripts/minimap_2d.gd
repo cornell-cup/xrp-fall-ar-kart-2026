@@ -175,7 +175,8 @@ func _draw() -> void:
 			var c := _to_map(_start_circle_pos)
 			var g := maxf(_start_circle_grow, 0.0)
 			if g > 0.01:
-				_draw_flag_circle(c, _start_circle_radius * _scale * g, 8.0 * g)
+				# never smaller than its checkered edge leaves room for
+				_draw_flag_circle(c, maxf(_start_circle_radius * _scale, 7.0) * g, 8.0 * g)
 	elif _track_map.size() < 2:
 		return
 	else:

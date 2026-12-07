@@ -149,7 +149,7 @@ theme_override_fonts/bold_font = ExtResource("3_black")
 theme_override_font_sizes/normal_font_size = 26
 theme_override_font_sizes/bold_font_size = 26
 bbcode_enabled = true
-text = "[b][color=#ffffff]Drive one lap.[/color][/b] [color=#dde3ec]Your path draws the track on the map as you go, and driving back into the starting circle finishes it.[/color]"
+text = "[b][color=#ffffff]Drive one lap.[/color][/b] [color=#dde3ec]Your path draws the track on the map, then back in the starting circle, line the kart up with where it started and press FINISH TRACK.[/color]"
 fit_content = true
 scroll_active = false
 

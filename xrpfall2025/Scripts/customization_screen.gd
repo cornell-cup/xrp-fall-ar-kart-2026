@@ -35,6 +35,12 @@ func _ready():
 	track_picker.canceled.connect(_on_custom_track_canceled)
 	track_picker.track_deleted.connect(_on_custom_track_deleted)
 
+# Back to the title (B on the wheel, or Esc). The track picker uses it first when it's open
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and not track_picker.visible:
+		get_viewport().set_input_as_handled()
+		_on_back_button_pressed()
+
 func _on_back_button_pressed() -> void:
 	SceneTransition.change_scene("res://Scenes/GameplayScenes/title_screen.tscn")
 

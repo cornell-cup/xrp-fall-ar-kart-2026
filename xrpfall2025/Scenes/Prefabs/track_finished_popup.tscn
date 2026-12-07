@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3 uid="uid://dy71877wepnut"]
+[gd_scene load_steps=12 format=3 uid="uid://dy71877wepnut"]
 
 [ext_resource type="Script" uid="uid://bkjxay0shyqsl" path="res://Scripts/track_finished_popup.gd" id="1_script"]
 [ext_resource type="Theme" uid="uid://dtpq031k23ppy" path="res://Assets/ar_kart_ui/godot/ar_kart_theme.tres" id="2_theme"]
@@ -6,6 +6,7 @@
 [ext_resource type="FontFile" uid="uid://dkrwwpti7xy33" path="res://Assets/ar_kart_ui/fonts/Rubik.ttf" id="4_rubik"]
 [ext_resource type="Script" uid="uid://op70qnfkwf5d" path="res://Scripts/hover_button.gd" id="5_hover"]
 [ext_resource type="Texture2D" uid="uid://k5agg8n85n2o" path="res://Assets/ar_kart_ui/free_play/track_builder_icon@2x.png" id="6_icon"]
+[ext_resource type="Script" uid="uid://fj1eksmnokiu" path="res://Scripts/track_preview.gd" id="7_preview"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
 content_margin_left = 62.0
@@ -86,16 +87,16 @@ grow_vertical = 2
 color = Color(0.043, 0.059, 0.09, 0.6)
 
 [node name="Card" type="PanelContainer" parent="."]
-custom_minimum_size = Vector2(900, 0)
+custom_minimum_size = Vector2(1500, 0)
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -450.0
+offset_left = -750.0
 offset_top = -260.0
-offset_right = 450.0
+offset_right = 750.0
 offset_bottom = 260.0
 grow_horizontal = 2
 grow_vertical = 2
@@ -104,14 +105,6 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_card")
 [node name="Column" type="VBoxContainer" parent="Card"]
 layout_mode = 2
 theme_override_constants/separation = 0
-
-[node name="Icon" type="TextureRect" parent="Card/Column"]
-custom_minimum_size = Vector2(120, 128)
-layout_mode = 2
-size_flags_horizontal = 4
-texture = ExtResource("6_icon")
-expand_mode = 1
-stretch_mode = 5
 
 [node name="Title" type="Label" parent="Card/Column"]
 custom_minimum_size = Vector2(0, 110)
@@ -126,20 +119,48 @@ text = "TRACK COMPLETE!"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="Details" type="Label" parent="Card/Column"]
+[node name="Body" type="HBoxContainer" parent="Card/Column"]
+layout_mode = 2
+theme_override_constants/separation = 48
+
+[node name="Preview" type="Control" parent="Card/Column/Body"]
+custom_minimum_size = Vector2(700, 660)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+script = ExtResource("7_preview")
+font = ExtResource("3_black")
+
+[node name="Side" type="VBoxContainer" parent="Card/Column/Body"]
+custom_minimum_size = Vector2(580, 0)
+layout_mode = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="Icon" type="TextureRect" parent="Card/Column/Body/Side"]
+custom_minimum_size = Vector2(120, 128)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("6_icon")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Details" type="Label" parent="Card/Column/Body/Side"]
+custom_minimum_size = Vector2(0, 170)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.867, 0.89, 0.925, 1)
 theme_override_fonts/font = SubResource("FontVariation_semibold")
 theme_override_font_sizes/font_size = 28
 text = "Your lap is 0.0 m long. Name it and save it to race on it, or restart to build a new one."
 horizontal_alignment = 1
+vertical_alignment = 1
 autowrap_mode = 3
 
-[node name="NameGap" type="Control" parent="Card/Column"]
-custom_minimum_size = Vector2(0, 28)
+[node name="NameGap" type="Control" parent="Card/Column/Body/Side"]
+custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
 
-[node name="NameLabel" type="Label" parent="Card/Column"]
+[node name="NameLabel" type="Label" parent="Card/Column/Body/Side"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_fonts/font = ExtResource("3_black")
@@ -147,7 +168,7 @@ theme_override_font_sizes/font_size = 28
 text = "TRACK NAME"
 horizontal_alignment = 1
 
-[node name="NameField" type="LineEdit" parent="Card/Column"]
+[node name="NameField" type="LineEdit" parent="Card/Column/Body/Side"]
 custom_minimum_size = Vector2(560, 80)
 layout_mode = 2
 size_flags_horizontal = 4
@@ -163,17 +184,17 @@ alignment = 1
 max_length = 40
 select_all_on_focus = true
 
-[node name="Gap" type="Control" parent="Card/Column"]
+[node name="Gap" type="Control" parent="Card/Column/Body/Side"]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 
-[node name="ButtonRow" type="HBoxContainer" parent="Card/Column"]
+[node name="ButtonRow" type="VBoxContainer" parent="Card/Column/Body/Side"]
 layout_mode = 2
-theme_override_constants/separation = 32
-alignment = 1
+size_flags_horizontal = 4
+theme_override_constants/separation = 20
 
-[node name="SaveButton" type="Button" parent="Card/Column/ButtonRow" groups=["race_sfx"]]
-custom_minimum_size = Vector2(340, 110)
+[node name="SaveButton" type="Button" parent="Card/Column/Body/Side/ButtonRow" groups=["race_sfx"]]
+custom_minimum_size = Vector2(440, 104)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_type_variation = &"WhiteButton"
@@ -183,8 +204,8 @@ text = "SAVE TRACK"
 script = ExtResource("5_hover")
 hover_sound = true
 
-[node name="RestartButton" type="Button" parent="Card/Column/ButtonRow" groups=["race_sfx"]]
-custom_minimum_size = Vector2(340, 110)
+[node name="RestartButton" type="Button" parent="Card/Column/Body/Side/ButtonRow" groups=["race_sfx"]]
+custom_minimum_size = Vector2(440, 104)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_type_variation = &"BlueButton"

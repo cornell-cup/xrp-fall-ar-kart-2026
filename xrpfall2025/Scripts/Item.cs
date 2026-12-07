@@ -170,7 +170,7 @@ public partial class Item : Node
 		Random rng = new Random();
 		//will need to manually update should we choose to update the list of items
 		//currently no error checking of if the selected item is valid in the enum list
-		int result = rng.Next(0, 3);
+		int result = 1;
 		//c.Current = (States)result;
 		c.StoreItem((States)result);
 		

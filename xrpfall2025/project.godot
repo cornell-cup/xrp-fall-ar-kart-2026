@@ -12,6 +12,7 @@ config_version=5
 
 config/name="AR Kart Racing"
 run/main_scene="res://Scenes/GameplayScenes/loading_screen.tscn"
+run/max_fps=60
 config/features=PackedStringArray("4.4", "C#", "Forward Plus")
 config/icon="res://Assets/Images/icon.svg"
 
@@ -21,6 +22,7 @@ NetworkReceiver="*res://Scripts/NetworkReceiver.gd"
 LevelData="*res://Scripts/level_data.gd"
 SoundManager="*res://Scripts/sound_manager.gd"
 SceneTransition="*res://Scripts/scene_transition.gd"
+WheelMenu="*res://Scripts/wheel_menu.gd"
 
 [display]
 

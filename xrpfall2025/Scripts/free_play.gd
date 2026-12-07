@@ -10,6 +10,7 @@ const START_FACING := Vector3.FORWARD
 
 func _ready() -> void:
 	player.Init(START_POSITION, null, 0, START_FACING)
+	NetworkReceiver.send_fusion_start(null)
 	hud.countdown_finished.connect(Callable(player, "RaceStarted"))
 	hud.set_process_input(false)
 	popup.start_pressed.connect(_on_start_pressed)

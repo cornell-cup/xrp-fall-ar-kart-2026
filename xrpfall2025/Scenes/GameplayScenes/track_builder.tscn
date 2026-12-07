@@ -110,11 +110,6 @@ shadow_enabled = true
 
 [node name="CanvasLayer" type="CanvasLayer" parent="."]
 
-[node name="HUD" parent="CanvasLayer" instance=ExtResource("3_g0xv6")]
-free_play = true
-show_timer = false
-calm_music = true
-
 [node name="BuildButton" type="Button" parent="CanvasLayer" groups=["race_sfx"]]
 visible = false
 anchors_preset = 5
@@ -168,6 +163,25 @@ theme_override_font_sizes/font_size = 28
 text = "Drive the path you want, then come back into the checkered circle to finish"
 horizontal_alignment = 1
 autowrap_mode = 3
+
+[node name="FinishButton" type="Button" parent="CanvasLayer" groups=["race_sfx"]]
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -380.0
+offset_top = 260.0
+offset_right = 380.0
+offset_bottom = 390.0
+grow_horizontal = 2
+mouse_default_cursor_shape = 2
+theme = ExtResource("8_theme")
+theme_type_variation = &"WhiteButton"
+theme_override_fonts/font = ExtResource("9_black")
+theme_override_font_sizes/font_size = 68
+text = "FINISH TRACK"
+script = ExtResource("10_hover")
+hover_sound = true
 
 [node name="RestartGroup" type="VBoxContainer" parent="CanvasLayer"]
 visible = false
@@ -234,6 +248,12 @@ text = "Erase the path you've driven so far. The checkered circle stays put"
 horizontal_alignment = 1
 autowrap_mode = 3
 
+[node name="HUD" parent="CanvasLayer" instance=ExtResource("3_g0xv6")]
+mouse_filter = 2
+free_play = true
+show_timer = false
+calm_music = true
+
 [node name="MinimapSystem" type="CanvasLayer" parent="."]
 layer = 2
 
@@ -249,7 +269,7 @@ offset_bottom = -60.0
 grow_vertical = 0
 mouse_filter = 2
 script = ExtResource("4_j1o6y")
-free_area = 800.0
+free_area = 500.0
 grid_spacing = 25.0
 show_start_marker = false
 

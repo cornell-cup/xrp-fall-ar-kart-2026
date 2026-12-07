@@ -168,6 +168,10 @@ func _delete_confirmed() -> void:
 	if err != OK:
 		push_error("[TrackPicker] couldn't delete %s (error %d)" % [path, err])
 		return
+	# its tag map too, if it has one
+	var tag_map := path.get_basename() + ".json"
+	if FileAccess.file_exists(tag_map):
+		DirAccess.remove_absolute(tag_map)
 	track_deleted.emit(path)
 	_fill_list()
 

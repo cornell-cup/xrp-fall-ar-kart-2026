@@ -1,0 +1,15 @@
+# Settings changed from the recording, for laptop_fusion.py
+# (STEER_RATIO_LEFT / STEER_RATIO_RIGHT replace the '= STEER_RATIO' lines;
+#  XRP_MAX_RPM must still match MAX_DRIVE_RPM on the XRP: if the fit moved it,
+#  the kart's real top speed differs from what that setting implies)
+WHEEL_RADIUS = 0.037
+STEER_RATIO_RIGHT = 0.5176
+MODEL_POS_VAR = 0.001161
+MODEL_HEADING_VAR = 0.00302
+MODEL_SPEED_VAR = 0.04246
+ENCODER_SPEED_VAR = 0.001189
+IMU_HEADING_VAR = 6.516e-07
+CAMERA_POS_VAR = 0.002291
+CAMERA_HEADING_VAR = 0.004699
+MAX_TAG_DISTANCE_M = 1.005
+TAG_NOISE_REF_M = 0.2

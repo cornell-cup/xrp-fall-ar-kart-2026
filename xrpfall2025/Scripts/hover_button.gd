@@ -76,6 +76,9 @@ func _ready() -> void:
 	_on_resized()
 	mouse_entered.connect(_on_hover)
 	mouse_exited.connect(_on_unhover)
+	# selected with the steering wheel (WheelMenu) looks the same as hovered
+	focus_entered.connect(_on_hover)
+	focus_exited.connect(_on_unhover)
 
 
 func _on_resized() -> void:

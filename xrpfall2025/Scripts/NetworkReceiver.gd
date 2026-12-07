@@ -29,6 +29,7 @@ const PI_IP: String = "192.168.0.138"
 const POSE_PORT: int = 6000
 const VIDEO_PORT: int = 6001
 const AR_TAGS_PORT: int = 6002
+const FUSION_JSON_PORT: int = 6007
 const GAMEPAD_RELAY_PORT: int = 4003
 const GAMEPAD_RELAY_HOST: String = "127.0.0.1"
 
@@ -43,7 +44,7 @@ const FREE_PLAY_SCENE: String = "res://Scenes/GameplayScenes/free_play.tscn"
 # ---- Gamepad ----
 var udp_gamepad: PacketPeerUDP = PacketPeerUDP.new()
 var gamepad_connected: bool = false
-# The stick is sent every frame, changed or not, so a lost packet (a lost
+# The stick is sent up to 60 times a second, changed or not, so a lost packet (a lost
 # "stop" especially) is replaced one frame later
 const GAMEPAD_HEADER: int = 0x55
 # Stick readings under this count as centered. Many sticks rest a little off
@@ -63,23 +64,24 @@ const WHEEL_PORT: int = 6004
 const WHEEL_TIMEOUT_MS: int = 500
 # How far the wheel turns lock to lock, and how far it has to be turned from
 # centre (either way) for full steering. Turning further stays at full steering.
-# 90 uses the middle fifth of the wheel's travel (180° of the 900°): 90° of
-# wheel for the servo's 60° (STEER_RANGE_DEG in xrp_raw_sensors.py), a 1.5:1
-# steering ratio. 450 = the wheel's full turn (7.5:1, like a road car, slower);
-# 60 = 1:1 (wheel angle = servo angle, quickest)
+# 180 uses the middle two fifths of the wheel's travel (360° of the 900°):
+# half a turn of the wheel for the servo's 60° (STEER_RANGE_DEG in
+# xrp_raw_sensors.py), a 3:1 steering ratio. 90 = 1.5:1 (twice as sensitive);
+# 450 = the wheel's full turn (7.5:1, like a road car, slower); 60 = 1:1
+# (wheel angle = servo angle, quickest)
 const WHEEL_ROTATION_DEG: float = 900.0
-const WHEEL_FULL_STEER_DEG: float = 90.0
+const WHEEL_FULL_STEER_DEG: float = 180.0
 # Steering curve: small turns of the wheel steer gently and it builds up faster
 # towards full lock (steering = fraction of full turn ^ this). 1 = linear,
 # 2 = half way round gives a quarter of full steering, 3 = gentler still near
 # centre. Full lock is full steering whatever the value
-const WHEEL_STEER_CURVE: float = 1.0
+const WHEEL_STEER_CURVE: float = 1.00
 # The wheel rests a degree or two off centre. Not rescaled, so past it the
 # angle still matches 1:1
 const WHEEL_STEER_DEADZONE_DEG: float = 2.0
 const PEDAL_DEADZONE: float = 0.03
-# Right paddle uses an item, like the gamepad's right bumper
-const WHEEL_ITEM_BUTTON: int = 0x1000
+# The horn (the G29's PS button, 0x10000) or the right paddle (0x1000) uses an item
+const WHEEL_ITEM_BUTTON: int = 0x10000 | 0x1000
 var udp_wheel: PacketPeerUDP = PacketPeerUDP.new()
 var wheel_pid: int = -1
 var wheel_steer: float = 0.0
@@ -98,7 +100,7 @@ const LATENCY_PORT: int = 6003
 const ACK_LOST_AFTER_MS: int = 1000
 var udp_latency: PacketPeerUDP = PacketPeerUDP.new()
 var _gamepad_seq: int = 0
-var _seq_sent_ms: Dictionary = {}   # seq -> Time.get_ticks_msec() when sent
+var _seq_sent_ms: Dictionary = {} # seq -> Time.get_ticks_msec() when sent
 # Stats since the last status line (every 5 s)
 var _rtt_count: int = 0
 var _rtt_sum_ms: int = 0
@@ -107,10 +109,22 @@ var _acks_lost: int = 0
 var _packets_sent: int = 0
 
 # ---- Video TCP ----
-var tcp_client: StreamPeerTCP = StreamPeerTCP.new()
+# The raw frames (2.8 MB each) are read in their own thread: on the main thread it
+# took ~9 ms per frame, longer than a whole game frame on a fast screen
 var tcp_connected: bool = false
-var tcp_buffer: PackedByteArray = PackedByteArray()
-var tcp_retry_timer: float = 0.0
+const VIDEO_RETRY_MS: int = 3000
+var _video_thread: Thread = null
+var _video_quit: bool = false
+# Shared with the thread, only used with _video_mutex locked
+var _video_mutex: Mutex = Mutex.new()
+var _video_link_up: bool = false
+var _video_new: PackedByteArray = PackedByteArray() # the newest frame, until it's shown
+var _video_new_size: Vector2i = Vector2i.ZERO
+var _video_new_count: int = 0 # frames since the last one shown
+
+# Fusion JSON UDP
+
+var udp_json_cmd: PacketPeerUDP = PacketPeerUDP.new()
 
 # ---- AR tags UDP ----
 var udp_ar_tags: PacketPeerUDP = PacketPeerUDP.new()
@@ -165,12 +179,12 @@ var ar_camera_local: Transform3D = Transform3D.IDENTITY
 # CAM_HEIGHT_M above it and level (tilted only by CAM_TILT_UP_DEG), like the real
 # camera, so the game kart bobbing or tipping in the physics doesn't shake the view
 var ar_floor_y: float = 0.0
-# How much older the video on screen is than the kart's pose: the camera's delay
-# (~0.3 s measured with a stopwatch) minus the pose's own (~0.05 s). The AR camera
+# How much older the video on screen is than the kart's pose, set by eye on the
+# real track (the camera's delay minus the pose's own). The AR camera
 # is placed where the kart was that long ago, so the track outline stays lined up
 # with the video instead of moving with the kart ahead of it.
 # Outline moves before the video does: raise it. After the video: lower it
-const AR_VIDEO_DELAY_S: float = 0.25
+const AR_VIDEO_DELAY_S: float = 0.3
 # Recent [time, position, heading] of the kart, for placing the AR camera in the past
 var _ar_kart_history: Array = []
 const AR_HISTORY_S: float = 1.0
@@ -209,9 +223,9 @@ const CAM_SIDEWAYS_M: float = 0.0
 # are moved to render layer 2, which no camera draws, off the kart camera (layer 1)
 const AR_HIDDEN_NODES: Array[String] = ["Ground", "TrackLoader", "Finishline"]
 const HIDDEN_LAYER: int = 2
-# Pieces kept on the kart camera anyway. Add "InnerEdge" and "OuterEdge" to draw the
-# track's edge lines over the video as an outline
-const AR_KEPT_NODES: Array[String] = []
+# Pieces kept on the kart camera anyway: the track's edge lines, drawn over the
+# video as an outline
+const AR_KEPT_NODES: Array[String] = ["InnerEdge", "OuterEdge"]
 
 # ---- Debug ----
 var debug_timer: float = 0.0
@@ -303,6 +317,89 @@ func _find_fusion_python() -> String:
 	push_warning("[NetworkReceiver] No ar-kart Python found. Looked in: %s. Set FUSION_PYTHON in NetworkReceiver.gd to the output of `conda activate ar-kart && which python`" % ", ".join(candidates))
 	return ""
 
+# ---- Commands to fusion (control_thread in laptop_fusion.py) ----
+# One at a time, each resent until fusion answers that it's done
+const CMD_RESEND_MS := 200
+# A command was answered (ok: whether it worked), or given up on (ok = false)
+signal fusion_cmd_done(seq: int, ok: bool)
+var _cmd_seq := 0
+var _cmd_pending := {} # the unacked command, or empty
+var _cmd_queue: Array[Dictionary] = [] # commands waiting for it
+var _cmd_timeouts := {} # seq -> how long to keep trying, ms
+var _cmd_started_ms := 0
+var _cmd_last_sent_ms := 0
+var _tag_map_in_use: Variant = null
+
+# Tells fusion to start over with the kart where it is now as (0, 0), facing
+# forward, and which tags to use: a tag map's absolute path, "default" for the
+# original track's, or null for none
+func send_fusion_start(tag_map: Variant) -> void:
+	_tag_map_in_use = tag_map
+	# anything still waiting was for the scene before
+	_cmd_queue.clear()
+	_cmd_timeouts.clear()
+	_cmd_pending = {}
+	# the pose fusion is being reset to; _process_pose leaves it until the ack
+	xrp_x = 0.0
+	xrp_y = 0.0
+	xrp_angle = 90.0
+	send_fusion_cmd({"cmd": "start", "tag_map": tag_map})
+
+# The same again with the same tags: where the kart is now becomes (0, 0)
+func reset_fusion_position() -> void:
+	send_fusion_start(_tag_map_in_use)
+
+# Sends fusion a command, after any still waiting. Returns its number, which
+# fusion_cmd_done gives when it's done
+func send_fusion_cmd(cmd: Dictionary, timeout_ms: int = 2000) -> int:
+	_cmd_seq += 1
+	cmd["seq"] = _cmd_seq
+	_cmd_timeouts[_cmd_seq] = timeout_ms
+	_cmd_queue.append(cmd)
+	if _cmd_pending.is_empty():
+		_send_next_cmd()
+	return _cmd_seq
+
+# Stops waiting for a command (it counts as not having worked), so the next can go
+func cancel_fusion_cmd(seq: int) -> void:
+	if _cmd_pending.get("seq", 0) == seq:
+		_finish_cmd(false)
+
+func _send_next_cmd() -> void:
+	if _cmd_queue.is_empty():
+		return
+	_cmd_pending = _cmd_queue.pop_front()
+	_cmd_started_ms = Time.get_ticks_msec()
+	_send_pending_cmd()
+
+func _send_pending_cmd() -> void:
+	udp_json_cmd.put_packet(JSON.stringify(_cmd_pending).to_utf8_buffer())
+	_cmd_last_sent_ms = Time.get_ticks_msec()
+
+func _finish_cmd(ok: bool) -> void:
+	var seq: int = _cmd_pending["seq"]
+	_cmd_pending = {}
+	_cmd_timeouts.erase(seq)
+	_send_next_cmd()
+	fusion_cmd_done.emit(seq, ok)
+
+func _process_fusion_cmd() -> void:
+	while udp_json_cmd.get_available_packet_count() > 0:
+		var reply = JSON.parse_string(udp_json_cmd.get_packet().get_string_from_utf8())
+		if reply is Dictionary and not _cmd_pending.is_empty() and reply.get("ack", -1) == _cmd_pending["seq"]:
+			var ok: bool = reply.get("ok", false)
+			print("[NetworkReceiver] Fusion %s acked, ok: %s" % [_cmd_pending["cmd"], ok])
+			_finish_cmd(ok)
+
+	if _cmd_pending.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	if now - _cmd_started_ms > _cmd_timeouts[_cmd_pending["seq"]]:
+		push_warning("[NetworkReceiver] Fusion didn't ack %s" % _cmd_pending["cmd"])
+		_finish_cmd(false)
+	elif now - _cmd_last_sent_ms > CMD_RESEND_MS:
+		_send_pending_cmd()
+
 
 func _ready() -> void:
 	# Pose listener
@@ -324,9 +421,12 @@ func _ready() -> void:
 	if err_lat != OK:
 		push_error("[NetworkReceiver] Failed to bind latency port %d (error %d)" % [LATENCY_PORT, err_lat])
 
+	udp_json_cmd.set_dest_address("127.0.0.1", FUSION_JSON_PORT)
+
+
 	# Gamepad output
 	udp_gamepad.set_dest_address(GAMEPAD_RELAY_HOST, GAMEPAD_RELAY_PORT)
-	print("[NetworkReceiver] Gamepad relayed via %s:%d every frame" % [
+	print("[NetworkReceiver] Gamepad relayed via %s:%d, up to 60 a second" % [
 		GAMEPAD_RELAY_HOST, GAMEPAD_RELAY_PORT])
 
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
@@ -340,16 +440,18 @@ func _ready() -> void:
 		push_error("[NetworkReceiver] Failed to bind wheel port %d (error %d)" % [WHEEL_PORT, err_wheel])
 	_start_wheel_bridge()
 
-	# The video connection is made (and remade) by the retry in _process, once
-	# fusion's video server is up. AR mode follows the camera, see _update_ar_mode
+	# The video connection is made (and remade) by its thread, once fusion's video
+	# server is up. AR mode follows the camera, see _update_ar_mode
 	_start_fusion()
+	_video_thread = Thread.new()
+	_video_thread.start(_video_reader)
 
 
 func _process(_delta: float) -> void:
 	_drain_fusion_output()
 	_process_latency()
-	_process_tcp_status()
 	_process_video()
+	_process_fusion_cmd()
 	_process_pose()
 	_process_ar_tags()
 	_process_wheel()
@@ -370,27 +472,14 @@ func _process(_delta: float) -> void:
 			_place_ar_camera_in_past()
 	_update_kart_nose()
 
-	if not tcp_connected:
-		tcp_retry_timer += _delta
-		if tcp_retry_timer > 3.0:
-			tcp_retry_timer = 0.0
-			_connect_video_tcp()
-
 	debug_timer += _delta
 	if debug_timer > 5.0:
 		debug_timer = 0.0
-		var tcp_status = tcp_client.get_status()
-		var tcp_status_name = "NONE"
-		match tcp_status:
-			StreamPeerTCP.STATUS_NONE: tcp_status_name = "NONE"
-			StreamPeerTCP.STATUS_CONNECTING: tcp_status_name = "CONNECTING"
-			StreamPeerTCP.STATUS_CONNECTED: tcp_status_name = "CONNECTED"
-			StreamPeerTCP.STATUS_ERROR: tcp_status_name = "ERROR"
 		var latency_text = "no ACKs"
 		if _rtt_count > 0:
 			latency_text = "avg %.0f ms, max %d ms" % [float(_rtt_sum_ms) / _rtt_count, _rtt_max_ms]
 		print("[NetworkReceiver] Status - TCP: %s | Pose: %s | Gamepad: %s | Video: %s | AR: %s | Frames: %d/%d | Gamepad round trip: %s, %d/%d lost" % [
-			tcp_status_name,
+			"CONNECTED" if tcp_connected else "NONE",
 			"active" if xrp_connected else "waiting",
 			"wheel" if wheel_connected() else "connected" if gamepad_connected else "none",
 			"yes" if _video_confirmed else "no",
@@ -479,6 +568,10 @@ func _kill_old_fusion() -> void:
 		OS.execute("pkill", ["-f", "laptop_fusion"])
 
 
+func _exit_tree() -> void:
+	_stop_video_thread()
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		quit_game()
@@ -501,7 +594,7 @@ func _cleanup() -> void:
 	if _fusion_log != null:
 		_fusion_log.close()
 		_fusion_log = null
-	tcp_client.disconnect_from_host()
+	_stop_video_thread()
 	tcp_connected = false
 	udp_pose_in.close()
 	udp_ar_tags.close()
@@ -577,7 +670,7 @@ func _try_attach_ar() -> bool:
 	if cam == null:
 		return false
 	ar_camera = cam
-	ar_tag_labels.clear()  # old labels were freed along with the old backdrop
+	ar_tag_labels.clear() # old labels were freed along with the old backdrop
 	_place_camera(cam)
 	ar_camera_local = cam.transform
 	_ar_kart_history.clear()
@@ -601,7 +694,7 @@ func _principal_point() -> Vector2:
 func _place_camera(cam: Camera3D) -> void:
 	var body = _find_kart_body(cam)
 	if body == null:
-		var forward = -cam.global_transform.basis.z
+		var forward = - cam.global_transform.basis.z
 		forward.y = 0
 		cam.global_basis = _ar_camera_basis(forward.normalized())
 		return
@@ -632,7 +725,7 @@ func _ar_camera_basis(forward: Vector3) -> Basis:
 
 # The way the kart faces, flat on the floor
 func _kart_forward(body: Node3D) -> Vector3:
-	var forward = -body.global_transform.basis.z
+	var forward = - body.global_transform.basis.z
 	forward.y = 0
 	return forward.normalized()
 
@@ -819,7 +912,7 @@ func _pivot_nose_wheel(wheel: String) -> Node3D:
 	pivot.position = mesh.position + centre
 	model.remove_child(mesh)
 	pivot.add_child(mesh)
-	mesh.position = -centre
+	mesh.position = - centre
 	return pivot
 
 
@@ -829,7 +922,7 @@ func _make_ar_axle(pivot: Node3D, stubs: MeshInstance3D, axle_name: String) -> M
 	var rod = CylinderMesh.new()
 	rod.top_radius = KART_NOSE_AXLE_RADIUS_AR
 	rod.bottom_radius = KART_NOSE_AXLE_RADIUS_AR
-	rod.height = 1.0   # stretched to length by its scale
+	rod.height = 1.0 # stretched to length by its scale
 	var axle = MeshInstance3D.new()
 	axle.name = axle_name
 	axle.mesh = rod
@@ -940,7 +1033,7 @@ func _setup_camera_backdrop(cam: Camera3D) -> void:
 	ar_backdrop_mesh.position = Vector3(
 		(0.5 - pp.x) * ar_backdrop_size.x,
 		(pp.y - 0.5) * ar_backdrop_size.y,
-		-AR_BACKDROP_DIST)
+		- AR_BACKDROP_DIST)
 
 
 # Zooms the kart camera so the screen is filled by the video with no gaps,
@@ -1092,80 +1185,102 @@ func _position_tag_label(label: Label3D, center: Array, corners: Array) -> void:
 # TCP video
 # ============================================================
 
-func _connect_video_tcp() -> void:
-	tcp_client.disconnect_from_host()
-	tcp_client = StreamPeerTCP.new()
-	var err = tcp_client.connect_to_host("127.0.0.1", VIDEO_PORT)
-	if err != OK:
-		push_error("[NetworkReceiver] Failed to initiate TCP connection (error %d)" % err)
-	else:
-		print("[NetworkReceiver] Connecting to video TCP %d..." % VIDEO_PORT)
+func _stop_video_thread() -> void:
+	_video_quit = true
+	if _video_thread != null:
+		_video_thread.wait_to_finish()
+		_video_thread = null
 
 
-func _process_tcp_status() -> void:
-	tcp_client.poll()
-	var status = tcp_client.get_status()
-	if status == StreamPeerTCP.STATUS_CONNECTED and not tcp_connected:
-		tcp_connected = true
-		tcp_buffer.clear()
-		tcp_client.set_no_delay(true)
-	elif (status == StreamPeerTCP.STATUS_ERROR or status == StreamPeerTCP.STATUS_NONE) and tcp_connected:
-		tcp_connected = false
-		tcp_buffer.clear()
-		_video_confirmed = false
-		print("[NetworkReceiver] Video TCP disconnected")
+# The video thread: connects to fusion, reads frames until the connection ends,
+# then tries again
+func _video_reader() -> void:
+	while not _video_quit:
+		var client := StreamPeerTCP.new()
+		if client.connect_to_host("127.0.0.1", VIDEO_PORT) == OK:
+			_read_video(client)
+		client.disconnect_from_host()
+		_video_mutex.lock()
+		_video_link_up = false
+		_video_mutex.unlock()
+		var retry_at := Time.get_ticks_msec() + VIDEO_RETRY_MS
+		while not _video_quit and Time.get_ticks_msec() < retry_at:
+			OS.delay_msec(20)
+
+
+func _read_video(client: StreamPeerTCP) -> void:
+	while client.get_status() == StreamPeerTCP.STATUS_CONNECTING:
+		if _video_quit:
+			return
+		OS.delay_msec(5)
+		client.poll()
+	if client.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+		return
+	client.set_no_delay(true)
+	_video_mutex.lock()
+	_video_link_up = true
+	_video_mutex.unlock()
+	while true:
+		# width, height, length, then the frame
+		var header := _read_video_bytes(client, 12)
+		if header.is_empty():
+			return
+		var w := _read_uint32_be(header, 0)
+		var h := _read_uint32_be(header, 4)
+		var frame_len := _read_uint32_be(header, 8)
+		if w <= 0 or h <= 0 or w > 7680 or h > 4320 or frame_len != w * h * 3:
+			print("[NetworkReceiver] Bad video frame (%dx%d, %d bytes), reconnecting" % [w, h, frame_len])
+			return
+		var frame := _read_video_bytes(client, frame_len)
+		if frame.is_empty():
+			return
+		_video_mutex.lock()
+		_video_new = frame
+		_video_new_size = Vector2i(w, h)
+		_video_new_count += 1
+		_video_mutex.unlock()
+
+
+# Exactly this many bytes, or none if the connection ended or the game is quitting.
+# Doesn't block inside Godot's own read, so quitting never waits for a frame
+func _read_video_bytes(client: StreamPeerTCP, count: int) -> PackedByteArray:
+	var data := PackedByteArray()
+	while data.size() < count:
+		if _video_quit:
+			return PackedByteArray()
+		client.poll()
+		if client.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+			return PackedByteArray()
+		var part := client.get_partial_data(count - data.size())
+		if part[0] != OK:
+			return PackedByteArray()
+		if part[1].is_empty():
+			OS.delay_msec(1)
+		else:
+			data.append_array(part[1])
+	return data
 
 
 func _read_uint32_be(data: PackedByteArray, offset: int) -> int:
 	return (data[offset] << 24) | (data[offset + 1] << 16) | (data[offset + 2] << 8) | data[offset + 3]
 
 
+# Shows the newest frame the video thread has read, if there's a new one
 func _process_video() -> void:
-	if not tcp_connected:
-		return
+	_video_mutex.lock()
+	var link_up := _video_link_up
+	var frames_in_this_batch := _video_new_count
+	var latest_data := _video_new
+	var latest_w := _video_new_size.x
+	var latest_h := _video_new_size.y
+	_video_new_count = 0
+	_video_new = PackedByteArray()
+	_video_mutex.unlock()
 
-	var available = tcp_client.get_available_bytes()
-	if available > 0:
-		var result = tcp_client.get_data(available)
-		if result[0] == OK:
-			tcp_buffer.append_array(result[1])
-
-	if tcp_buffer.size() > 32 * 1024 * 1024:
-		print("[NetworkReceiver] TCP buffer overflow, clearing")
-		tcp_buffer.clear()
-		return
-
-	var latest_w: int = 0
-	var latest_h: int = 0
-	var latest_data: PackedByteArray = PackedByteArray()
-	var frames_in_this_batch: int = 0
-
-	const HEADER_SIZE = 12
-
-	while tcp_buffer.size() >= HEADER_SIZE:
-		var w = _read_uint32_be(tcp_buffer, 0)
-		var h = _read_uint32_be(tcp_buffer, 4)
-		var frame_len = _read_uint32_be(tcp_buffer, 8)
-
-		if w <= 0 or h <= 0 or w > 7680 or h > 4320:
-			print("[NetworkReceiver] Bad frame dimensions: %dx%d, clearing buffer" % [w, h])
-			tcp_buffer.clear()
-			break
-
-		var expected_len = w * h * 3
-		if frame_len != expected_len:
-			print("[NetworkReceiver] Frame length mismatch: got %d, expected %d, clearing" % [frame_len, expected_len])
-			tcp_buffer.clear()
-			break
-
-		if tcp_buffer.size() < HEADER_SIZE + frame_len:
-			break
-
-		latest_w = w
-		latest_h = h
-		latest_data = tcp_buffer.slice(HEADER_SIZE, HEADER_SIZE + frame_len)
-		tcp_buffer = tcp_buffer.slice(HEADER_SIZE + frame_len)
-		frames_in_this_batch += 1
+	if tcp_connected and not link_up:
+		_video_confirmed = false
+		print("[NetworkReceiver] Video TCP disconnected")
+	tcp_connected = link_up
 
 	if frames_in_this_batch == 0:
 		return
@@ -1210,6 +1325,12 @@ func _apply_deadzone(value: float) -> float:
 	# rescaled so just past the deadzone is just above 0, not a jump to 0.15
 	return signf(value) * (absf(value) - DEADZONE) / (1.0 - DEADZONE)
 
+# At most about 60 drive packets a second, however fast the screen is: the XRP
+# answers each one over the same Wi-Fi, and at 140 a second twice as many were lost.
+# A little under a 60 fps frame, so at 60 fps every frame still sends
+const GAMEPAD_MIN_GAP_US: int = 15000
+var _gamepad_last_sent_us: int = 0
+
 func _process_gamepad_send(_delta: float) -> void:
 	var have_pad = not Input.get_connected_joypads().is_empty()
 	if have_pad != gamepad_connected:
@@ -1230,6 +1351,10 @@ func _process_gamepad_send(_delta: float) -> void:
 		rx = _apply_deadzone(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X))
 	else:
 		return
+	var now_us := Time.get_ticks_usec()
+	if now_us - _gamepad_last_sent_us < GAMEPAD_MIN_GAP_US:
+		return
+	_gamepad_last_sent_us = now_us
 	# The robot is only driven during gameplay. Leaving it (menus, pause, the
 	# countdown, the finish) sends a few centred packets so it stops at once,
 	# then nothing, and the XRP's own failsafe keeps the motors off
@@ -1260,7 +1385,7 @@ func _process_wheel() -> void:
 		wheel_gas = float(parts[2])
 		wheel_brake = float(parts[3])
 		var buttons = int(parts[4])
-		# right paddle = use item (pressed and released like the gamepad's bumper)
+		# horn or right paddle = use item (pressed and released like the gamepad's bumper)
 		var item_now = buttons & WHEEL_ITEM_BUTTON != 0
 		if item_now != (wheel_buttons & WHEEL_ITEM_BUTTON != 0):
 			if item_now:
@@ -1289,7 +1414,7 @@ func _process_wheel() -> void:
 # applied, so the keyboard keeps working alongside it. (Steering doesn't go
 # through actions: Player.cs reads wheel_steering() directly)
 const WHEEL_ACTION_THRESHOLD: float = 0.3
-var _wheel_actions: Dictionary = {}   # action -> whether the wheel is holding it
+var _wheel_actions: Dictionary = {} # action -> whether the wheel is holding it
 
 func _update_wheel_actions() -> void:
 	var want = {
@@ -1329,7 +1454,7 @@ func _send_gamepad(ly: float, rx: float) -> void:
 	packet.append(6)
 	packet.append(1); packet.append(axes[0])
 	packet.append(2); packet.append(axes[1])
-	packet.append(3); packet.append(_gamepad_seq)   # older XRP scripts ignore idx 3
+	packet.append(3); packet.append(_gamepad_seq) # older XRP scripts ignore idx 3
 	_seq_sent_ms[_gamepad_seq] = Time.get_ticks_msec()
 	_packets_sent += 1
 	udp_gamepad.put_packet(packet)
@@ -1388,9 +1513,11 @@ func _process_pose() -> void:
 				xrp_connected = true
 				print("[NetworkReceiver] Robot pose active!")
 			pose_last_received = Time.get_ticks_msec() / 1000.0
-			xrp_x = float(data.get("x", 0.0))
-			xrp_y = float(data.get("y", 0.0))
-			xrp_angle = float(data.get("angle", 0.0))
+			# poses from before a reset fusion hasn't confirmed yet are skipped
+			if _cmd_pending.get("cmd", "") != "start":
+				xrp_x = float(data.get("x", 0.0))
+				xrp_y = float(data.get("y", 0.0))
+				xrp_angle = float(data.get("angle", 0.0))
 
 	if xrp_connected:
 		var now = Time.get_ticks_msec() / 1000.0

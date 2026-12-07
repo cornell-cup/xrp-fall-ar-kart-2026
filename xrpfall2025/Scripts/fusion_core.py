@@ -20,14 +20,23 @@ without one.
 import math
 import statistics
 
+import os
+import sys
+
 import numpy as np
+
+# car_model.py and ackermann_simple_ekf.py are next to this file
+_here = os.path.dirname(os.path.abspath(__file__))
+if _here not in sys.path:
+    sys.path.insert(0, _here)
 
 import car_model
 from ackermann_simple_ekf import ackermann_simple_ekf
 
 CONFIG_KEYS = [
     # kart and model
-    "WHEEL_RADIUS", "CAR_WIDTH", "WHEELBASE", "STEER_RATIO", "STEER_SIGN", "SERVO_CENTER_DEG",
+    "WHEEL_RADIUS", "CAR_WIDTH", "WHEELBASE", "STEER_RATIO", "STEER_RATIO_LEFT", "STEER_RATIO_RIGHT",
+    "STEER_SIGN", "SERVO_CENTER_DEG", "TURN_SLIP", "DIFF_GAIN",
     "XRP_MAX_RPM", "SPEED_RESPONSE",
     "TAG_POINT_AHEAD_OF_REAR_AXLE_M", "OUTPUT_POINT_AHEAD_OF_REAR_AXLE_M",
     # EKF noise
@@ -35,7 +44,7 @@ CONFIG_KEYS = [
     "ENCODER_SPEED_VAR", "ENCODER_YAW_RATE_VAR", "IMU_HEADING_VAR",
     "CAMERA_POS_VAR", "CAMERA_HEADING_VAR", "ENCODER_YAW_RATE",
     # tags
-    "APPLY_CAMERA_CORRECTION", "TAG_FRESHNESS_S", "CAMERA_LATENCY_S", "POSE_HISTORY_S",
+    "APPLY_CAMERA_CORRECTION", "TAG_FRESHNESS_S", "CAMERA_LATENCY_S", "POSE_HISTORY_S", "TAG_RERUN",
     "TAG_HEADING_GATE_DEG", "TAG_HEADING_WINDOW_S", "TAG_HEADING_MIN_READINGS",
     "TAG_HEADING_MAX_SPREAD_DEG", "TAG_HEADING_GAIN", "TAG_HEADING_MAX_CONSISTENT_DEG",
     "CAMERA_NIS_GATE", "CAMERA_RESYNC_S", "MAX_TAG_DISTANCE_M", "TAG_NOISE_REF_M",
@@ -45,16 +54,17 @@ CONFIG_KEYS = [
 
 # laptop_fusion.py's values when this was written (fallback only)
 DEFAULT_CONFIG = {
-    "WHEEL_RADIUS": 0.04176, "CAR_WIDTH": 0.11928, "WHEELBASE": 0.13643,
+    "WHEEL_RADIUS": 0.0393, "CAR_WIDTH": 0.11928, "WHEELBASE": 0.13643,
     "STEER_RATIO": math.degrees(math.atan(0.13643 / (0.5461 / 2))) / 60.0, "STEER_SIGN": 1.0,
-    "SERVO_CENTER_DEG": 90.0,
+    "SERVO_CENTER_DEG": 90.0, "TURN_SLIP": 0.0, "DIFF_GAIN": 0.0,
+    "STEER_RATIO_LEFT": None, "STEER_RATIO_RIGHT": None,   # None = STEER_RATIO
     "XRP_MAX_RPM": 150, "SPEED_RESPONSE": 10.0,
     "TAG_POINT_AHEAD_OF_REAR_AXLE_M": 0.03513, "OUTPUT_POINT_AHEAD_OF_REAR_AXLE_M": 0.03513,
     "MODEL_POS_VAR": 1e-3, "MODEL_HEADING_VAR": 0.0075, "MODEL_SPEED_VAR": 0.25,
     "ENCODER_SPEED_VAR": 1e-4, "ENCODER_YAW_RATE_VAR": 3.0, "IMU_HEADING_VAR": 1e-6,
     "CAMERA_POS_VAR": 0.04 ** 2, "CAMERA_HEADING_VAR": math.radians(6) ** 2, "ENCODER_YAW_RATE": False,
     "APPLY_CAMERA_CORRECTION": True, "TAG_FRESHNESS_S": 0.3, "CAMERA_LATENCY_S": 0.27,
-    "POSE_HISTORY_S": 1.0, "TAG_HEADING_GATE_DEG": 6.0, "TAG_HEADING_WINDOW_S": 2.0,
+    "POSE_HISTORY_S": 1.0, "TAG_RERUN": False, "TAG_HEADING_GATE_DEG": 6.0, "TAG_HEADING_WINDOW_S": 2.0,
     "TAG_HEADING_MIN_READINGS": 8, "TAG_HEADING_MAX_SPREAD_DEG": 4.0, "TAG_HEADING_GAIN": 0.05,
     "TAG_HEADING_MAX_CONSISTENT_DEG": 25.0, "CAMERA_NIS_GATE": 16.27, "CAMERA_RESYNC_S": 1.0,
     "MAX_TAG_DISTANCE_M": 1.0, "TAG_NOISE_REF_M": 0.7,
@@ -71,7 +81,12 @@ def model_params(cfg):
     """car_model's parameters from the settings (as new_ekf() sets up the EKF)."""
     return car_model.params(L=cfg["WHEELBASE"], steer_ratio=cfg["STEER_RATIO"],
                             steer_sign=cfg["STEER_SIGN"], beta=cfg["SPEED_RESPONSE"],
-                            alpha=cfg["SPEED_RESPONSE"] * xrp_max_speed(cfg))
+                            alpha=cfg["SPEED_RESPONSE"] * xrp_max_speed(cfg),
+                            servo_center_deg=cfg["SERVO_CENTER_DEG"],
+                            track=cfg["CAR_WIDTH"], turn_slip=cfg["TURN_SLIP"],
+                            steer_ratio_left=cfg["STEER_RATIO_LEFT"],
+                            steer_ratio_right=cfg["STEER_RATIO_RIGHT"],
+                            diff_gain=cfg["DIFF_GAIN"])
 
 
 def new_ekf(cfg):
@@ -93,6 +108,11 @@ def new_ekf(cfg):
         beta=cfg["SPEED_RESPONSE"], alpha=cfg["SPEED_RESPONSE"] * xrp_max_speed(cfg),
         steer_sign=cfg["STEER_SIGN"],
         steer_ratio=cfg["STEER_RATIO"],
+        servo_center_deg=cfg["SERVO_CENTER_DEG"],
+        turn_slip=cfg["TURN_SLIP"],
+        steer_ratio_left=cfg["STEER_RATIO_LEFT"],
+        steer_ratio_right=cfg["STEER_RATIO_RIGHT"],
+        diff_gain=cfg["DIFF_GAIN"],
     )
 
 
@@ -160,6 +180,10 @@ class FusionCore:
         self.last_imu_seq_time = 0.0
         self.lost_enc = self.lost_imu = 0
         self.pose_history = []
+        # TAG_RERUN: the last POSE_HISTORY_S of what the filter did (each packet's
+        # measurement, and each tag correction), with the filter as it was just
+        # before each, to go back to a tag's capture time and re-run from there
+        self.ops = []
         self.last_tag_time = 0.0
         self.recent_heading_diffs = []
         self.last_scale_src = None
@@ -232,6 +256,7 @@ class FusionCore:
             self.heading_offset_set = False
             self.last_raw_heading = None
             self.pose_history = []
+            self.ops = []
             self.log(f"[EKF] Initialized for {ip}")
         ekf = self.ekf
         seq = f["seq"]
@@ -297,6 +322,8 @@ class FusionCore:
             self.imu_count += 1
 
         # Model forward to now, then the correction for whichever sensor this is
+        rerun = cfg["TAG_RERUN"]
+        snap = ekf.get_snapshot() if rerun else None
         x, y, theta, speed = ekf.predict(now)
         if kind == "ENC":
             self.last_v_enc = None
@@ -306,12 +333,18 @@ class FusionCore:
                 self.last_v_enc = (self.enc_l + self.enc_r) / 2 * 2 * math.pi * cfg["WHEEL_RADIUS"] / enc_dt
             # the throttle and steering the XRP is applying from now on
             self.throttle, self.servo_deg = f["throttle"], f["servo_deg"]
-            # the model takes 90° as straight ahead, so the XRP's own straight-ahead
-            # angle (SERVO_CENTER_DEG) is moved to 90° first
-            ekf.set_input(f["throttle"], math.radians(f["servo_deg"] - cfg["SERVO_CENTER_DEG"] + 90.0))
+            ekf.set_input(f["throttle"], math.radians(f["servo_deg"]))
+            if rerun:
+                self.ops.append({"t": now, "kind": "ENC", "snap": snap, "l": self.enc_l, "r": self.enc_r,
+                                 "dt": enc_dt, "thr": f["throttle"], "servo": f["servo_deg"]})
         else:
-            x, y, theta, speed = ekf.imu_correction(ekf.wrap_pi(self.heading + self.imu_heading_offset))
+            z = ekf.wrap_pi(self.heading + self.imu_heading_offset)
+            x, y, theta, speed = ekf.imu_correction(z)
             self._record_nis("IMU")
+            if rerun:
+                self.ops.append({"t": now, "kind": "IMU", "snap": snap, "z": z})
+        while self.ops and now - self.ops[0]["t"] > cfg["POSE_HISTORY_S"]:
+            self.ops.pop(0)
 
         pose_w = self.pose_w = tag_pose
         tag_is_fresh = pose_w is not None and (now - pose_w["time"]) < cfg["TAG_FRESHNESS_S"]
@@ -348,7 +381,23 @@ class FusionCore:
         # farther = trusted less
         noise_scale = max(1.0, (tag_dist / cfg["TAG_NOISE_REF_M"]) ** 2)
         taken = pose_w["time"] - cfg["CAMERA_LATENCY_S"]
-        then = min(self.pose_history, key=lambda h: abs(h[0] - taken))
+        # TAG_RERUN: go back to when the frame was taken (the filter as it was
+        # just before the first packet after that, moved on to that moment); the
+        # tag is compared and applied there, and the packets since are re-run
+        # after it. Otherwise (or if the frame is older than what's kept): the
+        # filter's estimate nearest that moment, and the tag moved on by however
+        # far the filter has moved since
+        rewind = bool(cfg["TAG_RERUN"] and self.ops and taken >= self.ops[0]["t"])
+        if rewind:
+            now_snap = ekf.get_snapshot()
+            i = next((j for j, op in enumerate(self.ops) if op["t"] > taken), len(self.ops))
+            if i < len(self.ops):
+                ekf.set_snapshot(self.ops[i]["snap"])
+            base_snap = ekf.get_snapshot()
+            bx, by, bth, _ = ekf.predict(taken)
+            then = [taken, bx, by, bth]
+        else:
+            then = min(self.pose_history, key=lambda h: abs(h[0] - taken))
         # Position from where the tag was relative to the robot, turned by the
         # estimate's heading, so it doesn't move when the tag's angle flips
         c, s = math.cos(then[3]), math.sin(then[3])
@@ -387,16 +436,22 @@ class FusionCore:
             else:
                 heading_diff = 0.0   # probably the flipped answer: no heading correction
                 heading_ignored = True
-        # The tag measured the pose at `then`; move it on by however far the
-        # filter has moved since, so it's compared with the estimate now
-        meas_x = tag_pos_x + (x - then[1])
-        meas_y = tag_pos_y + (y - then[2])
-        meas_theta = ekf.wrap_pi(theta + heading_diff)
+        if rewind:
+            # compared with the estimate when the frame was taken, as it is
+            ref_x, ref_y, ref_th = then[1], then[2], then[3]
+            meas_x, meas_y = tag_pos_x, tag_pos_y
+        else:
+            # The tag measured the pose at `then`; move it on by however far the
+            # filter has moved since, so it's compared with the estimate now
+            ref_x, ref_y, ref_th = x, y, theta
+            meas_x = tag_pos_x + (x - then[1])
+            meas_y = tag_pos_y + (y - then[2])
+        meas_theta = ekf.wrap_pi(ref_th + heading_diff)
 
         # How far off the tag says the estimate is, along and across the
         # kart's heading, for the per-tag summary
-        ix, iy = meas_x - x, meas_y - y
-        c_now, s_now = math.cos(theta), math.sin(theta)
+        ix, iy = meas_x - ref_x, meas_y - ref_y
+        c_now, s_now = math.cos(ref_th), math.sin(ref_th)
         cam_nis = ekf.camera_nis(meas_x, meas_y, meas_theta, noise_scale)
         self._record_nis("camera", cam_nis, 3)
         rejected = cam_nis > cfg["CAMERA_NIS_GATE"]
@@ -413,31 +468,74 @@ class FusionCore:
         st["rejected"] += rejected
         st["heading_ignored"] += heading_ignored
         st["heading_consistent"] += heading_consistent
-        if not rejected:
-            self.cam_rejected_since = None
-            try:
-                theta_before = theta
-                x, y, theta, speed = ekf.camera_correction(meas_x, meas_y, meas_theta, noise_scale)
-                self.camera_used = True
-                # The IMU's offset: a part of the heading difference that's left
-                # (when the tag's heading is used at all, see TAG_HEADING_GAIN)
-                if not heading_ignored:
-                    theta = ekf.shift_heading(cfg["TAG_HEADING_GAIN"] * ekf.wrap_pi(meas_theta - theta))
-                # Heading follows the IMU, whose next correction would undo the
-                # change, so the IMU's offset takes all of it (this is what
-                # corrects gyro drift)
-                self.imu_heading_offset = ekf.wrap_pi(self.imu_heading_offset + ekf.wrap_pi(theta - theta_before))
-                # the past moves with it, so the next tag isn't compared with stale history
-                last = self.pose_history[-1]
-                dx, dy, dth = x - last[1], y - last[2], ekf.wrap_pi(theta - theta_before)
-                for h in self.pose_history:
-                    h[1] += dx; h[2] += dy; h[3] += dth
-                # and the stored heading differences are now that much smaller
-                for e in self.recent_heading_diffs:
-                    e[1] -= dth
-            except Exception as e:
-                self.log(f"[EKF] camera_correction error: {e}")
+        if rejected:
+            if rewind:
+                ekf.set_snapshot(now_snap)   # back to now, unchanged
+            return x, y, theta, speed
+
+        self.cam_rejected_since = None
+        try:
+            theta_before = theta
+            ref_before = ref_th
+            cx, cy, cth, cv = ekf.camera_correction(meas_x, meas_y, meas_theta, noise_scale)
+            self.camera_used = True
+            # The IMU's offset: a part of the heading difference that's left
+            # (when the tag's heading is used at all, see TAG_HEADING_GAIN)
+            if not heading_ignored:
+                cth = ekf.shift_heading(cfg["TAG_HEADING_GAIN"] * ekf.wrap_pi(meas_theta - cth))
+            # Heading follows the IMU, whose next correction would undo the
+            # change, so the IMU's offset takes all of it (this is what
+            # corrects gyro drift)
+            d_offset = ekf.wrap_pi(cth - ref_before)
+            if rewind:
+                # the IMU headings since the frame was taken move with the
+                # offset, then everything since is re-run on top of the correction
+                for op in self.ops[i:]:
+                    if op["kind"] == "IMU":
+                        op["z"] = ekf.wrap_pi(op["z"] + d_offset)
+                self.ops.insert(i, {"t": taken, "kind": "cam", "snap": base_snap,
+                                    "meas": (meas_x, meas_y, meas_theta), "ns": noise_scale,
+                                    "gain": not heading_ignored})
+                for op in self.ops[i + 1:]:
+                    op["snap"] = ekf.get_snapshot()
+                    self._apply(op)
+                st_now = ekf.get_state()
+                x, y, theta, speed = (float(st_now[0, 0]), float(st_now[1, 0]),
+                                      float(st_now[2, 0]), float(st_now[3, 0]))
+            else:
+                x, y, theta, speed = cx, cy, cth, cv
+            self.imu_heading_offset = ekf.wrap_pi(self.imu_heading_offset + d_offset)
+            # the past moves with it, so the next tag isn't compared with stale history
+            last = self.pose_history[-1]
+            dx, dy, dth = x - last[1], y - last[2], ekf.wrap_pi(theta - theta_before)
+            for h in self.pose_history:
+                h[1] += dx; h[2] += dy; h[3] += dth
+            # and the stored heading differences are now that much smaller
+            for e in self.recent_heading_diffs:
+                e[1] -= dth
+        except Exception as e:
+            if rewind:
+                ekf.set_snapshot(now_snap)
+            self.log(f"[EKF] camera_correction error: {e}")
         return x, y, theta, speed
+
+    def _apply(self, op):
+        """Re-runs one kept step (TAG_RERUN): a packet's predict and correction,
+        or a tag correction."""
+        ekf = self.ekf
+        ekf.predict(op["t"])
+        if op["kind"] == "ENC":
+            if op["dt"] > 0:
+                ekf.encoder_correction(op["l"], op["r"], op["dt"])
+            ekf.set_input(op["thr"], math.radians(op["servo"]))
+        elif op["kind"] == "IMU":
+            ekf.imu_correction(op["z"])
+        else:
+            mx, my, mt = op["meas"]
+            ekf.camera_correction(mx, my, mt, op["ns"])
+            if op["gain"]:
+                th = float(ekf.get_state()[2, 0])
+                ekf.shift_heading(self.cfg["TAG_HEADING_GAIN"] * ekf.wrap_pi(mt - th))
 
     def _print_status(self, now):
         pose_w = self.pose_w

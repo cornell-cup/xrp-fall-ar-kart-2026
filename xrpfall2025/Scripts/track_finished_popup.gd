@@ -1,6 +1,7 @@
 extends Control
 
-# Shown when a Track Builder lap closes: name and save the track, or start over
+# Shown when a Track Builder lap closes: a map of the track with its AprilTags, to
+# check before naming and saving it, or starting over
 signal save_pressed(track_name: String)
 signal restart_pressed
 
@@ -9,10 +10,14 @@ const CARD_START_SCALE := 0.8
 
 @onready var dim: ColorRect = $Dim
 @onready var card: PanelContainer = $Card
-@onready var details: Label = $Card/Column/Details
-@onready var name_field: LineEdit = $Card/Column/NameField
-@onready var save_button: Button = $Card/Column/ButtonRow/SaveButton
-@onready var restart_button: Button = $Card/Column/ButtonRow/RestartButton
+@onready var details: Label = $Card/Column/Body/Side/Details
+@onready var name_field: LineEdit = $Card/Column/Body/Side/NameField
+@onready var save_button: Button = $Card/Column/Body/Side/ButtonRow/SaveButton
+@onready var restart_button: Button = $Card/Column/Body/Side/ButtonRow/RestartButton
+@onready var preview: Control = $Card/Column/Body/Preview
+
+# Still working out where the tags are: no saving yet (restarting is fine)
+var working := false
 
 
 func _ready() -> void:
@@ -22,14 +27,32 @@ func _ready() -> void:
 	# Enter in the name box saves too
 	name_field.text_submitted.connect(func(_text): _on_save())
 	# no saving without a name
-	name_field.text_changed.connect(func(text): save_button.disabled = text.strip_edges().is_empty())
+	name_field.text_changed.connect(func(_text): _update_save())
 
 
-# lap_m: how long the lap was, in metres; default_name: what the name box starts with
-func open(lap_m: float, default_name: String) -> void:
-	details.text = "Your lap is %.1f m long. Name it and save it to race on it, or restart to build a new one." % lap_m
+func _update_save() -> void:
+	save_button.disabled = working or name_field.text.strip_edges().is_empty()
+
+
+# The map and what it says about it. tags as in track_preview.gd; is_working: the
+# tags aren't known yet, and this is called again once they are
+func show_track(road: PackedVector2Array, half_width: float, tags: Array, lap_m: float, is_working: bool) -> void:
+	working = is_working
+	preview.show_track(road, half_width, tags)
+	var lap := "Your lap is %.1f m long" % lap_m
+	if working:
+		details.text = lap + ". Working out where the AprilTags are..."
+	elif tags.is_empty():
+		details.text = lap + ", but no AprilTags were mapped, so the kart will drift when you race on it. Save it anyway, or restart to try again."
+	else:
+		details.text = lap + " with %d AprilTag%s. If a tag is missing or in the wrong place, restart and drive it again." % [tags.size(), "" if tags.size() == 1 else "s"]
+	_update_save()
+
+
+# default_name: what the name box starts with
+func open(default_name: String) -> void:
 	name_field.text = default_name
-	save_button.disabled = default_name.strip_edges().is_empty()
+	_update_save()
 	restart_button.disabled = false
 	visible = true
 	dim.modulate.a = 0.0

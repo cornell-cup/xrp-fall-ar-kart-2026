@@ -34,10 +34,10 @@ Python 3.11 to 3.13 all work.
 
 ## Install Packages
 ```bash
-pip install numpy opencv-python-headless pupil-apriltags pyinstaller pyusb libusb-package
-python -c "import cv2, numpy, pupil_apriltags, PyInstaller, usb, libusb_package; print('OK')"
+pip install numpy opencv-python-headless pupil-apriltags pyinstaller pyusb libusb-package hidapi
+python -c "import cv2, numpy, pupil_apriltags, PyInstaller, usb, libusb_package, hid; print('OK')"
 ```
-`pyusb` and `libusb-package` are for the Thrustmaster TMX wheel: macOS has no driver for it, so the game runs `Scripts/wheel_bridge.py` to read it over USB.
+`pyusb`, `libusb-package` and `hidapi` are for the steering wheels. macOS can't use a Thrustmaster TMX or a Logitech G29 as a game controller, so the game runs `Scripts/wheel_bridge.py` to read them (TMX over USB, G29 through hidapi; put the G29's switch on **PC**, or **PS3** on older wheels). Check a wheel's raw readings with `python Scripts/wheel_bridge.py --dump`.
 
 When you run the game from the Godot editor, it starts `Scripts/laptop_fusion.py` (the camera and
 localization) with the `ar-kart` conda Python automatically. If it can't find that Python (the Godot

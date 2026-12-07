@@ -1,6 +1,6 @@
 [gd_scene load_steps=10 format=3 uid="uid://cy5fpb6ymmkgu"]
 
-[ext_resource type="Script" path="res://Scripts/free_play.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://cvpgu6yp7bb6t" path="res://Scripts/free_play.gd" id="1_script"]
 [ext_resource type="PackedScene" uid="uid://cbhuwjvyk2t2t" path="res://Scenes/Prefabs/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" uid="uid://drsnmi4pkc6t5" path="res://Scenes/Prefabs/hud.tscn" id="3_hud"]
 [ext_resource type="PackedScene" uid="uid://b56adkgvu8it3" path="res://Scenes/Prefabs/free_play_popup.tscn" id="4_popup"]
