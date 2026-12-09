@@ -53,10 +53,24 @@ Usage:
 Keys:
     space  play / pause           a / d  one frame back / forward
     j / l  2 s back / forward     - / =  slower / faster
-    [ / ]  overhead delay -/+ 10 ms      t  paths on / off   g  live estimate on / off
+    [ / ]  overhead delay -/+ 10 ms
+    What's drawn (each on / off):
+    i  all the text, the NIS table and the timeline     m  the twin (magenta)
+    g  the live estimate (grey)    k  the tag poses (green)    u  the EKF's ellipse
+    t  the paths                   c  clean view: only the EKF over the video (again: back)
     s      save the settings (and print the lines for laptop_fusion.py)
-    r      reload the settings file   e  export the overlay video   h  help
+    r      reload the settings file   e  export the video, drawn as on screen   h  help
     q / Esc  quit
+
+    python Scripts/twin_replay.py RUN --clean                        # start in the clean view
+    python Scripts/twin_replay.py RUN --clean --export ekf_only.mp4  # export it
+
+Comparing two sets of settings on the same drive: the EKF is re-run twice, with
+the settings as usual (orange) and with another settings file (blue), and both
+are drawn over the video, with a legend (n hides it):
+    python Scripts/twin_replay.py RUN --from-run --compare-params Scripts/original_params.json --clean
+    python Scripts/twin_replay.py RUN --from-run --compare-params Scripts/original_params.json --clean \
+        --labels "tuned,original" --export before_after.mp4
 """
 
 import argparse
@@ -101,6 +115,7 @@ MODEL_SETTINGS = {
     "STEER_SIGN":     (-1, 1, "sign"),
     "SERVO_CENTER_DEG": (60.0, 120.0, "lin"),
     "TURN_SLIP":      (0.0, 1.5, "lin"),
+    "DIFF_GAIN":      (0.0, 1.0, "lin"),
     "SPEED_RESPONSE": (1.0, 40.0, "log"),
     "XRP_MAX_RPM":    (50.0, 250.0, "lin"),
 }
@@ -126,6 +141,7 @@ SLIDER_STEPS = 1000
 TWIN_COLOR = (255, 0, 255)        # magenta (BGR)
 EKF_COLOR = po.EST_COLOR          # orange
 LIVE_COLOR = (170, 170, 170)      # grey
+COMPARE_COLOR = (255, 110, 20)    # blue: the EKF re-run with --compare-params
 TAG_COLOR = po.TAG_COLOR          # green
 TRAIL_S = 3.0
 TAG_SHOW_S = 0.2                  # a tag pose is drawn for this long after its frame was taken
@@ -476,14 +492,48 @@ def path_px(floor, pts):
     return po.to_px(floor, pts).round().astype(np.int32)
 
 
-def draw_frame(img, rec, ekf, twin, cfg, frame_i, delay, opts, extra_lines):
+def draw_ekf(img, floor, ekf, tw, color, opts):
+    """One EKF re-run at moment tw: path, ellipse, dot and heading. -> its state."""
+    k = ekf.index(tw)
+    x, y, th, v = ekf.state[k]
+    if opts["trails"]:
+        a = int(np.searchsorted(ekf.t, tw - TRAIL_S))
+        if k - a >= 2:
+            cv2.polylines(img, [path_px(floor, ekf.state[a:k + 1:3, :2])], False, color, 2 if opts.get("compare") else 1, cv2.LINE_AA)
+    if opts.get("ellipse", True):
+        ring = path_px(floor, po.ellipse_world(x, y, ekf.cov[k], po.SIGMA))
+        over = img.copy()
+        cv2.fillPoly(over, [ring], color, cv2.LINE_AA)
+        cv2.addWeighted(over, 0.3, img, 0.7, 0, dst=img)
+        cv2.polylines(img, [ring], True, color, 1, cv2.LINE_AA)
+    c = po.to_px(floor, [(x, y)])[0]
+    tip = po.to_px(floor, [(x + 0.12 * math.cos(th), y + 0.12 * math.sin(th))])[0]
+    cv2.circle(img, po.ipt(c), 5, color, -1, cv2.LINE_AA)
+    cv2.line(img, po.ipt(c), po.ipt(tip), color, 3, cv2.LINE_AA)
+    return x, y, th, v
+
+
+def draw_legend(img, items):
+    """Coloured labels in a box, top right."""
+    font, scale = cv2.FONT_HERSHEY_SIMPLEX, 0.6
+    w = max(cv2.getTextSize(t, font, scale, 2)[0][0] for _, t in items) + 50
+    h = 30 * len(items) + 12
+    x0 = img.shape[1] - w - 12
+    cv2.rectangle(img, (x0, 10), (x0 + w, 10 + h), (0, 0, 0), -1)
+    for k, (col, text) in enumerate(items):
+        y = 10 + 28 + 30 * k
+        cv2.circle(img, (x0 + 18, y - 6), 8, col, -1, cv2.LINE_AA)
+        cv2.putText(img, text, (x0 + 36, y), font, scale, (255, 255, 255), 2, cv2.LINE_AA)
+
+
+def draw_frame(img, rec, ekf, twin, cfg, frame_i, delay, opts, extra_lines, comp=None):
     floor = rec.floor
     tf = rec.frame_t[frame_i]
     tw = tf - delay                       # the moment this picture shows
     lines = ["t = {:6.2f} s of {:.1f}   frame {}".format(tf - rec.frame_t[0], rec.frame_t[-1] - rec.frame_t[0], frame_i)]
 
     # the live estimate, as recorded
-    if opts["live"] and len(rec.live_t):
+    if opts.get("live", True) and len(rec.live_t):
         k = int(np.searchsorted(rec.live_t, tw, side="right")) - 1
         if k >= 0:
             a = int(np.searchsorted(rec.live_t, tw - TRAIL_S))
@@ -492,21 +542,13 @@ def draw_frame(img, rec, ekf, twin, cfg, frame_i, delay, opts, extra_lines):
             c = po.to_px(floor, [rec.live[k, :2]])[0]
             cv2.circle(img, po.ipt(c), 5, LIVE_COLOR, 2, cv2.LINE_AA)
 
-    # the re-run EKF
-    k = ekf.index(tw)
-    x, y, th, v = ekf.state[k]
-    if opts["trails"]:
-        a = int(np.searchsorted(ekf.t, tw - TRAIL_S))
-        if k - a >= 2:
-            cv2.polylines(img, [path_px(floor, ekf.state[a:k + 1:3, :2])], False, EKF_COLOR, 1, cv2.LINE_AA)
-    ring = path_px(floor, po.ellipse_world(x, y, ekf.cov[k], po.SIGMA))
-    over = img.copy()
-    cv2.fillPoly(over, [ring], EKF_COLOR, cv2.LINE_AA)
-    cv2.addWeighted(over, 0.3, img, 0.7, 0, dst=img)
-    c = po.to_px(floor, [(x, y)])[0]
-    tip = po.to_px(floor, [(x + 0.12 * math.cos(th), y + 0.12 * math.sin(th))])[0]
-    cv2.circle(img, po.ipt(c), 4, EKF_COLOR, -1, cv2.LINE_AA)
-    cv2.line(img, po.ipt(c), po.ipt(tip), EKF_COLOR, 2, cv2.LINE_AA)
+    # the EKF re-run with the other settings (--compare-params), then the main one on top
+    o = dict(opts, compare=comp is not None)
+    if comp is not None:
+        bx, by, bth, bv = draw_ekf(img, floor, comp["ekf"], tw, COMPARE_COLOR, o)
+    x, y, th, v = draw_ekf(img, floor, ekf, tw, EKF_COLOR, o)
+    if comp is not None and opts.get("legend", True):
+        draw_legend(img, [(EKF_COLOR, comp["labels"][0]), (COMPARE_COLOR, comp["labels"][1])])
 
     # the tag pose whose frame was taken about now
     lat = cfg["CAMERA_LATENCY_S"]
@@ -516,7 +558,7 @@ def draw_frame(img, rec, ekf, twin, cfg, frame_i, delay, opts, extra_lines):
         tc = p["time"] - lat
         if 0 <= tw - tc <= TAG_SHOW_S and (best is None or tc > best[0]):
             best = (tc, p)
-    if best is not None:
+    if best is not None and opts.get("tags", True):
         p = best[1]
         far = math.hypot(p["rel_x"], p["rel_y"]) > cfg["MAX_TAG_DISTANCE_M"]
         col = (0, 110, 0) if far else TAG_COLOR
@@ -529,22 +571,23 @@ def draw_frame(img, rec, ekf, twin, cfg, frame_i, delay, opts, extra_lines):
     if twin.covers(tw):
         i = int(twin.idx(tw))
         tx, ty, tth, tv = twin.states[i]
-        if opts["trails"]:
+        if opts["trails"] and opts.get("twin", True):
             start = max([r for r in twin.resyncs if r <= tw], default=twin.ts[0])
             i0 = int(twin.idx(max(tw - TRAIL_S, start)))
             if i - i0 >= 2:
                 cv2.polylines(img, [path_px(floor, twin.states[i0:i + 1:4, :2])], False, TWIN_COLOR, 1, cv2.LINE_AA)
-        cv2.polylines(img, [path_px(floor, car_outline(tx, ty, tth, cfg))], True, TWIN_COLOR, 2, cv2.LINE_AA)
-        k_turn = car_model.turn_per_metre(math.radians(twin.servo[i]), twin.P)
-        wheel = math.atan(k_turn * cfg["WHEELBASE"])     # the front wheels' angle
-        L = cfg["WHEELBASE"]
-        fx, fy = tx + L * math.cos(tth), ty + L * math.sin(tth)
-        a = tth + wheel
-        for side in (-1, 1):
-            cx_, cy_ = fx - side * cfg["CAR_WIDTH"] / 2 * math.sin(tth), fy + side * cfg["CAR_WIDTH"] / 2 * math.cos(tth)
-            e = po.to_px(floor, [(cx_ - 0.03 * math.cos(a), cy_ - 0.03 * math.sin(a)),
-                                 (cx_ + 0.03 * math.cos(a), cy_ + 0.03 * math.sin(a))])
-            cv2.line(img, po.ipt(e[0]), po.ipt(e[1]), TWIN_COLOR, 3, cv2.LINE_AA)
+        if opts.get("twin", True):
+            cv2.polylines(img, [path_px(floor, car_outline(tx, ty, tth, cfg))], True, TWIN_COLOR, 2, cv2.LINE_AA)
+            k_turn = car_model.turn_per_metre(math.radians(twin.servo[i]), twin.P)
+            wheel = math.atan(k_turn * cfg["WHEELBASE"])     # the front wheels' angle
+            L = cfg["WHEELBASE"]
+            fx, fy = tx + L * math.cos(tth), ty + L * math.sin(tth)
+            a = tth + wheel
+            for side in (-1, 1):
+                cx_, cy_ = fx - side * cfg["CAR_WIDTH"] / 2 * math.sin(tth), fy + side * cfg["CAR_WIDTH"] / 2 * math.cos(tth)
+                e = po.to_px(floor, [(cx_ - 0.03 * math.cos(a), cy_ - 0.03 * math.sin(a)),
+                                     (cx_ + 0.03 * math.cos(a), cy_ + 0.03 * math.sin(a))])
+                cv2.line(img, po.ipt(e[0]), po.ipt(e[1]), TWIN_COLOR, 3, cv2.LINE_AA)
         lines.append("twin x={:+.3f} y={:+.3f} th={:+6.1f} v={:+.2f} | throttle {:+.2f} servo {:.0f}".format(
             tx, ty, math.degrees(tth), tv, twin.thr[i], twin.servo[i]))
         lines.append("EKF  x={:+.3f} y={:+.3f} th={:+6.1f} v={:+.2f} | twin off by {:.3f} m, {:.1f} deg".format(
@@ -552,11 +595,17 @@ def draw_frame(img, rec, ekf, twin, cfg, frame_i, delay, opts, extra_lines):
     else:
         lines.append("EKF  x={:+.3f} y={:+.3f} th={:+6.1f} v={:+.2f}".format(x, y, math.degrees(th), v))
 
+    if not opts.get("info", True):
+        return                     # no text, NIS table or timeline
+    if comp is not None:
+        lines.append("{} (blue) x={:+.3f} y={:+.3f} th={:+6.1f} | {:.3f} m, {:.1f} deg from {} (orange)".format(
+            comp["labels"][1], bx, by, math.degrees(bth), math.hypot(bx - x, by - y),
+            math.degrees(abs(wrap(bth - th))), comp["labels"][0]))
     lines += extra_lines
     lines.append("magenta twin   orange EKF (re-run)   grey EKF (live)   green tag")
     if opts["help"]:
-        lines += ["space play  a/d frame  j/l 2 s  -/= speed  [/] delay  t paths  g live",
-                  "s save  r reload  e export  h help  q quit"]
+        lines += ["space play  a/d frame  j/l 2 s  -/= speed  [/] delay  s save  r reload  e export  q quit",
+                  "on/off: i text  m twin  g live  k tags  u ellipse  t paths  n legend  c clean view  h help"]
     po.draw_text_lines(img, lines)
     po.draw_nis_table(img, ekf.nis_window(tw - po.NIS_WINDOW_S, tw))
     draw_timeline(img, rec, twin, tf)
@@ -644,7 +693,8 @@ class Player:
         self.n = min(len(rec.frame_t), nv) if nv > 0 else len(rec.frame_t)
         self.cap_next, self.i, self.frame, self.frame_i = 0, 0, None, -1
         self.playing, self.speed = False, 1.0
-        self.opts = {"trails": True, "live": True, "help": True}
+        self.opts = display_opts(args)
+        self.comp = make_comparison(rec, args)
         self.rerun(ekf_too=True)
 
     def rerun(self, ekf_too):
@@ -830,7 +880,9 @@ class Player:
             extra = metric_lines(self.m) + ["{}  x{:g}   re-run {:.0f} ms{}".format(
                 "PLAY" if self.playing else "PAUSED", self.speed, self.run_ms,
                 "   (settings changed: re-running...)" if last_change else "")]
-            draw_frame(show, self.rec, self.ekf, self.twin, self.cfg, self.i, self.delay, self.opts, extra)
+            if self.comp is not None:
+                extra.append("{} (blue): {}".format(self.comp["labels"][1], comparison_line(self.comp["m"])))
+            draw_frame(show, self.rec, self.ekf, self.twin, self.cfg, self.i, self.delay, self.opts, extra, self.comp)
             cv2.imshow(win, show)
 
             key = cv2.waitKey(1 if self.playing else 20) & 0xFF
@@ -858,6 +910,23 @@ class Player:
                 self.opts["trails"] = not self.opts["trails"]
             elif key == ord("g"):
                 self.opts["live"] = not self.opts["live"]
+            elif key == ord("i"):
+                self.opts["info"] = not self.opts["info"]
+            elif key == ord("m"):
+                self.opts["twin"] = not self.opts["twin"]
+            elif key == ord("k"):
+                self.opts["tags"] = not self.opts["tags"]
+            elif key == ord("u"):
+                self.opts["ellipse"] = not self.opts["ellipse"]
+            elif key == ord("n"):
+                self.opts["legend"] = not self.opts["legend"]
+            elif key == ord("c"):
+                # clean view: only the EKF over the video; pressed again, everything back
+                clean = {"info": False, "twin": False, "live": False, "tags": False}
+                if all(self.opts[k] == v for k, v in clean.items()):
+                    self.opts.update({k: True for k in clean})
+                else:
+                    self.opts.update(clean)
             elif key == ord("h"):
                 self.opts["help"] = not self.opts["help"]
             elif key == ord("s"):
@@ -870,18 +939,52 @@ class Player:
                 print("[Twin] Reloaded " + self.args.params)
             elif key == ord("e"):
                 path = os.path.join(self.rec.folder, time.strftime("overlay_%H%M%S.mp4"))
-                export_video(self.rec, self.ekf, self.twin, self.cfg, self.delay, self.m, path)
+                export_video(self.rec, self.ekf, self.twin, self.cfg, self.delay, self.m, path,
+                             dict(self.opts, help=False), self.comp)
         self.cap.release()
         cv2.destroyAllWindows()
 
 
-def export_video(rec, ekf, twin, cfg, delay, m, path):
+def make_comparison(rec, args):
+    """The EKF re-run with --compare-params, or None."""
+    if not getattr(args, "compare_params", None):
+        return None
+    cfg_b = load_settings(rec, args.compare_params, False)
+    ekf_b = EkfRun(rec, cfg_b)
+    m_b = metrics(rec, ekf_b, Twin(ekf_b, fusion_core.model_params(cfg_b), getattr(args, "resync", 3.0)))
+    labels = [s.strip() for s in (args.labels or "").split(",")] if getattr(args, "labels", None) else []
+    if len(labels) != 2:
+        labels = ["current settings", os.path.splitext(os.path.basename(args.compare_params))[0]]
+    print("[Twin] Comparing with {} (blue): {}".format(args.compare_params, comparison_line(m_b)))
+    return {"ekf": ekf_b, "cfg": cfg_b, "m": m_b, "labels": labels}
+
+
+def comparison_line(m):
+    nis = ", ".join("{} {:.2f}".format(k, v[1]) for k, v in sorted(m["nis"].items()))
+    return "EKF vs tags {}, NIS avg {}".format(
+        "{:.3f} m".format(m["ekf_pos_rms"]) if "ekf_pos_rms" in m else "-", nis or "-")
+
+
+def display_opts(args):
+    """What's drawn, from --clean / --hide."""
+    opts = {"trails": True, "live": True, "help": True, "info": True, "twin": True, "tags": True,
+            "ellipse": True, "legend": True}
+    if getattr(args, "clean", False):
+        opts.update({"info": False, "twin": False, "live": False, "tags": False})
+    for name in (getattr(args, "hide", None) or "").split(","):
+        name = {"text": "info", "model": "twin", "paths": "trails"}.get(name.strip(), name.strip())
+        if name in opts:
+            opts[name] = False
+    return opts
+
+
+def export_video(rec, ekf, twin, cfg, delay, m, path, opts=None, comp=None):
     cap = cv2.VideoCapture(rec.video_path)
     nv = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     n = min(len(rec.frame_t), nv) if nv > 0 else len(rec.frame_t)
     fps = (n - 1) / max(rec.frame_t[n - 1] - rec.frame_t[0], 1e-3) if n > 1 else 30.0
     writer, done = None, 0
-    opts = {"trails": True, "live": True, "help": False}
+    opts = dict(opts or {"trails": True, "live": True}, help=False)
     extra = metric_lines(m)
     print("[Export] Writing {} ...".format(path))
     for i in range(n):
@@ -891,7 +994,7 @@ def export_video(rec, ekf, twin, cfg, delay, m, path):
         if writer is None:
             hh, ww = frame.shape[:2]
             writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), fps, (ww, hh))
-        draw_frame(frame, rec, ekf, twin, cfg, i, delay, opts, extra)
+        draw_frame(frame, rec, ekf, twin, cfg, i, delay, opts, extra, comp)
         writer.write(frame)
         done += 1
     if writer is not None:
@@ -917,6 +1020,12 @@ def main():
     ap.add_argument("--export", help="render the overlay to this video file and exit")
     ap.add_argument("--fit", help="comma-separated model settings to fit, e.g. STEER_RATIO_LEFT,STEER_RATIO_RIGHT,SERVO_CENTER_DEG")
     ap.add_argument("--save", action="store_true", help="save the settings (after --fit) to --params")
+    ap.add_argument("--clean", action="store_true",
+                    help="draw only the EKF over the video (no text, twin, live estimate or tags)")
+    ap.add_argument("--hide", help="comma-separated things not to draw: info, twin, live, tags, ellipse, trails, legend")
+    ap.add_argument("--compare-params", help="also re-run the EKF with this settings file, drawn in blue "
+                                             "(e.g. Scripts/original_params.json)")
+    ap.add_argument("--labels", help='the two legend labels, "main,compared" (default: "current settings,<file name>")')
     args = ap.parse_args()
 
     import_fusion(args.fusion_dir)
@@ -949,9 +1058,13 @@ def main():
         twin = Twin(ekf, fusion_core.model_params(cfg), args.resync)
         m = metrics(rec, ekf, twin)
         print_metrics(m)
+        comp = make_comparison(rec, args)
+        if comp is not None:
+            print("[Twin] {} (orange): {}".format(comp["labels"][0], comparison_line(m)))
+            print("[Twin] {} (blue):   {}".format(comp["labels"][1], comparison_line(comp["m"])))
         if args.export:
             delay = args.delay if args.delay is not None else rec.meta.get("overhead_delay_s", po.OVERHEAD_DELAY_S)
-            export_video(rec, ekf, twin, cfg, delay, m, args.export)
+            export_video(rec, ekf, twin, cfg, delay, m, args.export, display_opts(args), comp)
         return
 
     Player(rec, cfg, args).run_gui()
