@@ -121,6 +121,11 @@ var _video_link_up: bool = false
 var _video_new: PackedByteArray = PackedByteArray() # the newest frame, until it's shown
 var _video_new_size: Vector2i = Vector2i.ZERO
 var _video_new_count: int = 0 # frames since the last one shown
+var _video_new_pose: PackedFloat32Array = PackedFloat32Array() # see _frame_pose
+# Where the kart was in the picture on screen: [cm ahead of the start, cm to its left,
+# heading in degrees], like the pose port's. Fusion sends it with each frame. Empty = it
+# didn't know (no XRP)
+var _frame_pose: PackedFloat32Array = PackedFloat32Array()
 
 # Fusion JSON UDP
 
@@ -179,12 +184,14 @@ var ar_camera_local: Transform3D = Transform3D.IDENTITY
 # CAM_HEIGHT_M above it and level (tilted only by CAM_TILT_UP_DEG), like the real
 # camera, so the game kart bobbing or tipping in the physics doesn't shake the view
 var ar_floor_y: float = 0.0
-# How much older the video on screen is than the kart's pose, set by eye on the
-# real track (the camera's delay minus the pose's own). The AR camera
+# How much older the video on screen is than the kart's pose (the camera's delay
+# minus the pose's own). The AR camera
 # is placed where the kart was that long ago, so the track outline stays lined up
 # with the video instead of moving with the kart ahead of it.
-# Outline moves before the video does: raise it. After the video: lower it
-const AR_VIDEO_DELAY_S: float = 0.3
+# Outline moves before the video does: raise it. After the video: lower it.
+# (At 0.3 the item boxes trailed the video by 0.14-0.16 s in a screen recording)
+# Only used for a frame that came without its own pose (_frame_pose)
+const AR_VIDEO_DELAY_S: float = 0.15
 # Recent [time, position, heading] of the kart, for placing the AR camera in the past
 var _ar_kart_history: Array = []
 const AR_HISTORY_S: float = 1.0
@@ -223,9 +230,16 @@ const CAM_SIDEWAYS_M: float = 0.0
 # are moved to render layer 2, which no camera draws, off the kart camera (layer 1)
 const AR_HIDDEN_NODES: Array[String] = ["Ground", "TrackLoader", "Finishline"]
 const HIDDEN_LAYER: int = 2
-# Pieces kept on the kart camera anyway: the track's edge lines, drawn over the
-# video as an outline
-const AR_KEPT_NODES: Array[String] = ["InnerEdge", "OuterEdge"]
+# Pieces kept on the kart camera anyway, drawn over the video: the start / finish
+# line, and a track's neon buildings if it has any (Demo Track). Add "InnerEdge" and
+# "OuterEdge" for an outline of the track
+const AR_KEPT_NODES: Array[String] = ["StartLine", "NeonBuildings"]
+# A track can have the rest (item boxes, enemy karts, the start / finish line and the tag
+# labels) only show close to the kart: within ar_show_within_m metres, saved on its Track
+# node (Demo Track). They fade in over about AR_FADE_M. 0 = always shown, as on other tracks
+const AR_FADE_M: float = 0.3
+const TAG_SIZE_M: float = 0.08576   # the printed tags' size, as in laptop_fusion.py
+var ar_show_within_m: float = 0.0
 
 # ---- Debug ----
 var debug_timer: float = 0.0
@@ -340,13 +354,27 @@ func send_fusion_start(tag_map: Variant) -> void:
 	_cmd_timeouts.clear()
 	_cmd_pending = {}
 	# the pose fusion is being reset to; _process_pose leaves it until the ack
+	_frame_pose = PackedFloat32Array()
 	xrp_x = 0.0
 	xrp_y = 0.0
 	xrp_angle = 90.0
 	send_fusion_cmd({"cmd": "start", "tag_map": tag_map})
 
-# The same again with the same tags: where the kart is now becomes (0, 0)
+# The countdown is over and the kart is where it will start from. If it can see a tag,
+# fusion already knows where that is, and starting over would throw it away (and make
+# everything in AR jump). If not, where it is now becomes (0, 0), with the same tags
 func reset_fusion_position() -> void:
+	if _tag_map_in_use != null:
+		var seq := send_fusion_cmd({"cmd": "located"}, 500)
+		var scene := get_tree().current_scene
+		while true:
+			var done: Array = await fusion_cmd_done
+			if done[0] == seq:
+				if done[1]:
+					return
+				break
+		if get_tree().current_scene != scene:
+			return
 	send_fusion_start(_tag_map_in_use)
 
 # Sends fusion a command, after any still waiting. Returns its number, which
@@ -469,7 +497,7 @@ func _process(_delta: float) -> void:
 				_try_attach_ar()
 		else:
 			_update_ar_camera_fov()
-			_place_ar_camera_in_past()
+			_place_ar_camera()
 	_update_kart_nose()
 
 	debug_timer += _delta
@@ -728,6 +756,21 @@ func _kart_forward(body: Node3D) -> Vector3:
 	var forward = - body.global_transform.basis.z
 	forward.y = 0
 	return forward.normalized()
+
+
+# Puts the AR camera where the real one was when it took the picture on screen, so the
+# two always match however late the picture is. (Both change in the same game frame)
+func _place_ar_camera() -> void:
+	var body = _find_kart_body(ar_camera) if is_instance_valid(ar_camera) else null
+	var player = body
+	while player != null and not player.has_method("XrpPosition"):
+		player = player.get_parent()
+	if player == null or not xrp_connected or _frame_pose.is_empty():
+		_place_ar_camera_in_past()
+		return
+	var yaw: float = player.XrpYaw(_frame_pose[2])
+	ar_camera.global_transform = _ar_camera_transform(
+		player.XrpPosition(_frame_pose[0], _frame_pose[1]), Vector3(-sin(yaw), 0, -cos(yaw)))
 
 
 # Puts the AR camera where the kart was AR_VIDEO_DELAY_S ago, to match the video.
@@ -1064,18 +1107,52 @@ func _hide_world() -> void:
 		return
 	for node_name in AR_HIDDEN_NODES:
 		var node = scene.get_node_or_null(node_name)
-		if node: _move_to_hidden_layer(node)
+		if node: _set_layers(node, HIDDEN_LAYER)
 	for node_name in AR_KEPT_NODES:
 		var node = scene.find_child(node_name, true, false)
-		if node is VisualInstance3D:
-			node.layers = 3
+		if node: _set_layers(node, 3)
+	_limit_ar_distance(scene)
 
 
-func _move_to_hidden_layer(node: Node) -> void:
-	if node is VisualInstance3D:
-		node.layers = HIDDEN_LAYER
+func _limit_ar_distance(scene: Node) -> void:
+	var track = scene.get_node_or_null("TrackLoader/Track")
+	ar_show_within_m = float(track.get_meta("ar_show_within_m", 0.0)) if track != null else 0.0
+	if ar_show_within_m <= 0.0:
+		return
+	var nodes: Array = [track.get_node_or_null("StartLine"), scene.get_node_or_null("ItemManager")]
+	for car in scene.get_node("CarManager").get_children():
+		if car.name != "Player":
+			nodes.append(car)
+	for node in nodes:
+		if node != null:
+			_set_show_distance(node, ar_show_within_m * _units_per_metre())
+
+
+# Only drawn within this many world units of the camera (it still drives, can be picked up, etc.)
+func _set_show_distance(node: Node, distance: float) -> void:
+	if node is GeometryInstance3D:
+		node.visibility_range_end = distance
+		node.visibility_range_end_margin = AR_FADE_M * _units_per_metre()
+		node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	for child in node.get_children():
-		_move_to_hidden_layer(child)
+		_set_show_distance(child, distance)
+
+
+# How far away a tag is, from how big it looks in the video
+func _tag_distance_m(corners: Array) -> float:
+	var side := 0.0
+	for i in corners.size():
+		var a: Array = corners[i]
+		var b: Array = corners[(i + 1) % corners.size()]
+		side = maxf(side, Vector2(a[0], a[1]).distance_to(Vector2(b[0], b[1])))
+	return CAM_FX * ar_frame_w / CAM_CALIB_W * TAG_SIZE_M / side if side > 0.0 else 0.0
+
+
+func _set_layers(node: Node, layers: int) -> void:
+	if node is VisualInstance3D:
+		node.layers = layers
+	for child in node.get_children():
+		_set_layers(child, layers)
 
 
 # ============================================================
@@ -1113,9 +1190,11 @@ func _update_ar_labels(tags: Array) -> void:
 		if not (tag is Dictionary): continue
 		var id := int(tag.get("id", -1))
 		if id < 0: continue
+		var corners: Array = tag.get("corners", [])
+		if ar_show_within_m > 0.0 and _tag_distance_m(corners) > ar_show_within_m:
+			continue
 		seen_ids[id] = true
 
-		var corners: Array = tag.get("corners", [])
 		var center: Array = tag.get("center", [0.0, 0.0])
 		var name: String = str(tag.get("name", "TAG %d" % id))
 
@@ -1221,8 +1300,9 @@ func _read_video(client: StreamPeerTCP) -> void:
 	_video_link_up = true
 	_video_mutex.unlock()
 	while true:
-		# width, height, length, then the frame
-		var header := _read_video_bytes(client, 12)
+		# width, height, length, the kart's pose (whether there is one, then _frame_pose's
+		# three numbers), then the frame
+		var header := _read_video_bytes(client, 28)
 		if header.is_empty():
 			return
 		var w := _read_uint32_be(header, 0)
@@ -1237,6 +1317,7 @@ func _read_video(client: StreamPeerTCP) -> void:
 		_video_mutex.lock()
 		_video_new = frame
 		_video_new_size = Vector2i(w, h)
+		_video_new_pose = header.slice(16).to_float32_array() if header.decode_float(12) > 0.5 else PackedFloat32Array()
 		_video_new_count += 1
 		_video_mutex.unlock()
 
@@ -1273,6 +1354,7 @@ func _process_video() -> void:
 	var latest_data := _video_new
 	var latest_w := _video_new_size.x
 	var latest_h := _video_new_size.y
+	var latest_pose := _video_new_pose
 	_video_new_count = 0
 	_video_new = PackedByteArray()
 	_video_mutex.unlock()
@@ -1296,6 +1378,9 @@ func _process_video() -> void:
 		video_texture = ImageTexture.create_from_image(img)
 	else:
 		video_texture.update(img)
+
+	# (a pose from before a reset fusion hasn't confirmed yet is no use, as in _process_pose)
+	_frame_pose = PackedFloat32Array() if _cmd_pending.get("cmd", "") == "start" else latest_pose
 
 	# Keep the AR side's frame size up to date so pixel->backdrop math is correct
 	ar_frame_w = latest_w

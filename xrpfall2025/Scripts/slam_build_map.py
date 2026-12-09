@@ -168,7 +168,7 @@ class Run:
                       "using the drive up to there".format(self.folder, t - T[0]))
                 break
             ekf = core.ekf
-            T.append(t)
+            T.append(core.time)
             P.append((core.x, core.y, core.theta))
         P = np.array(P)
         P[:, 2] = np.unwrap(P[:, 2])

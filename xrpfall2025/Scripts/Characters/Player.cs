@@ -116,6 +116,39 @@ public partial class Player : Car
 	}
 
 	/// <summary>
+	/// Where a position from fusion is in the game, at the kart's own height.
+	/// Also used by NetworkReceiver.gd for the AR camera
+	/// </summary>
+	/// <param name="xrpX">cm forward of the start line (the way the robot faced at the start)</param>
+	/// <param name="xrpY">cm to its left</param>
+	public Vector3 XrpPosition(float xrpX, float xrpY)
+	{
+		float forwardMetres = xrpX / 100f;
+		float leftMetres = xrpY / 100f;
+
+		// Metres to world units: tracks are built in metres and scaled up by the track loader.
+		// Free play has no track, so it uses the same scale as the race tracks
+		float unitsPerMetre = track != null ? track.GlobalTransform.Basis.Scale.X : FREEPLAYUNITSPERMETRE;
+		Vector3 xrpRight = xrpForward.Cross(Vector3.Up);
+		Vector3 position = xrpOffset
+			+ xrpForward * forwardMetres * unitsPerMetre
+			- xrpRight * leftMetres * unitsPerMetre;
+		position.Y = charbody3d.GlobalPosition.Y;
+		return position;
+	}
+
+	/// <summary>
+	/// The kart's Y rotation in the game for a heading from fusion
+	/// </summary>
+	/// <param name="xrpAngle">Heading in Car Map.pdf's frame, counter-clockwise in degrees,
+	/// 90 when facing forward from the start line</param>
+	public float XrpYaw(float xrpAngle)
+	{
+		// Turning left (counter-clockwise) is also counter-clockwise in Godot; 90 = start heading
+		return xrpStartYaw + Mathf.DegToRad(xrpAngle - 90f);
+	}
+
+	/// <summary>
 	/// Called every frame to process how this object will move by what
 	/// Will rotate this object left or right, move forwards or backwards locally
 	/// and fall if necessary
@@ -132,27 +165,12 @@ public partial class Player : Car
 			float xrpY = (float)receiver.Get("xrp_y");
 			float xrpAngle = (float)receiver.Get("xrp_angle");
 
-			// Fusion (lalo's map-frame estimator) sends the robot's position in cm relative to the
-			// start line: x = forward (the way it faced at the start), y = to its left. The angle is
-			// its heading in Car Map.pdf's frame, counter-clockwise in degrees, 90 when facing
-			// forward from the start line.
-			float forwardMetres = xrpX / 100f;
-			float leftMetres = xrpY / 100f;
-
-			// Metres to world units: tracks are built in metres and scaled up by the track loader.
-			// Free play has no track, so it uses the same scale as the race tracks
-			float unitsPerMetre = track != null ? track.GlobalTransform.Basis.Scale.X : FREEPLAYUNITSPERMETRE;
-			Vector3 xrpRight = xrpForward.Cross(Vector3.Up);
-			Vector3 targetPos = xrpOffset
-				+ xrpForward * forwardMetres * unitsPerMetre
-				- xrpRight * leftMetres * unitsPerMetre;
-			targetPos.Y = charbody3d.GlobalPosition.Y;
+			Vector3 targetPos = XrpPosition(xrpX, xrpY);
 
 			// Smooth position
 			charbody3d.GlobalPosition = charbody3d.GlobalPosition.Lerp(targetPos, 0.3f);
 
-			// Turning left (counter-clockwise) is also counter-clockwise in Godot; 90 = start heading
-			float targetRotY = xrpStartYaw + Mathf.DegToRad(xrpAngle - 90f);
+			float targetRotY = XrpYaw(xrpAngle);
 			charbody3d.Rotation = new Vector3(
 				charbody3d.Rotation.X,
 				Mathf.LerpAngle(charbody3d.Rotation.Y, targetRotY, 0.3f),

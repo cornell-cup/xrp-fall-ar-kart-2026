@@ -86,6 +86,7 @@ horizontal_alignment = 1
 [node name="Scroll" type="ScrollContainer" parent="Card/Column"]
 custom_minimum_size = Vector2(0, 400)
 layout_mode = 2
+follow_focus = true
 horizontal_scroll_mode = 0
 
 [node name="Margin" type="MarginContainer" parent="Card/Column/Scroll"]

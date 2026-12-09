@@ -46,10 +46,10 @@ CONFIG_KEYS = [
     # tags
     "APPLY_CAMERA_CORRECTION", "TAG_FRESHNESS_S", "CAMERA_LATENCY_S", "POSE_HISTORY_S", "TAG_RERUN",
     "TAG_HEADING_GATE_DEG", "TAG_HEADING_WINDOW_S", "TAG_HEADING_MIN_READINGS",
-    "TAG_HEADING_MAX_SPREAD_DEG", "TAG_HEADING_GAIN", "TAG_HEADING_MAX_CONSISTENT_DEG",
-    "CAMERA_NIS_GATE", "CAMERA_RESYNC_S", "MAX_TAG_DISTANCE_M", "TAG_NOISE_REF_M",
+    "TAG_HEADING_MAX_SPREAD_DEG", "TAG_HEADING_GAIN", "TAG_PARKED_GAIN", "TAG_HEADING_MAX_CONSISTENT_DEG",
+    "CAMERA_NIS_GATE", "CAMERA_RESYNC_S", "MAX_TAG_DISTANCE_M", "TAG_NOISE_REF_M", "TAG_SMOOTH_S",
     # IMU and packets
-    "GYRO_SCALE", "STILL_AFTER_S", "XRP_LEASE_S", "XRP_TICKS_PERIOD_MS",
+    "GYRO_SCALE", "STILL_AFTER_S", "XRP_LEASE_S", "XRP_TICKS_PERIOD_MS", "USE_XRP_CLOCK",
 ]
 
 # laptop_fusion.py's values when this was written (fallback only)
@@ -66,9 +66,11 @@ DEFAULT_CONFIG = {
     "APPLY_CAMERA_CORRECTION": True, "TAG_FRESHNESS_S": 0.3, "CAMERA_LATENCY_S": 0.27,
     "POSE_HISTORY_S": 1.0, "TAG_RERUN": False, "TAG_HEADING_GATE_DEG": 6.0, "TAG_HEADING_WINDOW_S": 2.0,
     "TAG_HEADING_MIN_READINGS": 8, "TAG_HEADING_MAX_SPREAD_DEG": 4.0, "TAG_HEADING_GAIN": 0.05,
+    "TAG_PARKED_GAIN": 0.0,
     "TAG_HEADING_MAX_CONSISTENT_DEG": 25.0, "CAMERA_NIS_GATE": 16.27, "CAMERA_RESYNC_S": 1.0,
-    "MAX_TAG_DISTANCE_M": 1.0, "TAG_NOISE_REF_M": 0.7,
+    "MAX_TAG_DISTANCE_M": 1.0, "TAG_NOISE_REF_M": 0.7, "TAG_SMOOTH_S": 0.0,
     "GYRO_SCALE": 1.0, "STILL_AFTER_S": 0.3, "XRP_LEASE_S": 3.0, "XRP_TICKS_PERIOD_MS": 1 << 30,
+    "USE_XRP_CLOCK": True,
 }
 
 
@@ -134,6 +136,48 @@ def parse_packet(text):
     return kind, None
 
 
+class RemoteClock:
+    """When something really happened on another device, on this laptop's clock.
+
+    Wi-Fi delivers unevenly: most packets and camera frames come quickly, but some are
+    held up for 50 ms or more, and taking their arrival as the time they were made
+    knocks the kart sideways in a turn. The device stamps them with its own clock, which
+    is even. The quickest deliveries of the last WINDOW_S show how that clock lines up
+    with this one, so a late one can be put back where it belongs. (A delay they all have
+    stays in: that's part of CAMERA_LATENCY_S)"""
+    WINDOW_S = 10.0
+    MAX_LATE_S = 2.0      # later than this: the device restarted its clock
+    MAX_DRIFT_S = 0.05    # the two clocks don't run at the same speed, so it's no use
+
+    def __init__(self):
+        self.seen = []        # [(arrival, arrival - stamp), ...]
+        self.last_stamp = None
+        self.last = 0.0       # the last time given
+        self.late = 0.0       # how late the last one was
+
+    def time(self, arrival, stamp):
+        """arrival: when it got here (time.time()); stamp: the device's time for it, s."""
+        offset = arrival - stamp
+        if (self.last_stamp is not None and stamp < self.last_stamp - 1.0
+                or self.seen and offset - min(o for _, o in self.seen) > self.MAX_LATE_S):
+            self.seen = []
+            self.last = 0.0
+        self.last_stamp = stamp
+        self.seen.append((arrival, offset))
+        while arrival - self.seen[0][0] > self.WINDOW_S:
+            self.seen.pop(0)
+        best = min(o for _, o in self.seen)
+        # the quickest ones early and late in the window agree if the clocks keep pace
+        third = len(self.seen) // 3
+        if third >= 20 and abs(min(o for _, o in self.seen[:third])
+                               - min(o for _, o in self.seen[-third:])) > self.MAX_DRIFT_S:
+            best = offset
+        # never backwards, as better matches come in
+        self.last = max(min(stamp + best, arrival), min(self.last, arrival))
+        self.late = arrival - self.last
+        return self.last
+
+
 class FusionCore:
     """laptop_fusion's sensor fusion. Call process() for each XRP packet with
     the time it arrived and the newest tag pose the detector has published by
@@ -194,6 +238,18 @@ class FusionCore:
         self.moved_time = None
         self.last_raw_heading = None
         self.heading_offset_set = False
+        # TAG_SMOOTH_S: how much of the tags' corrections (x, y, theta) the pose
+        # sent to the game hasn't taken yet, and when that was worked out
+        self.unshown = [0.0, 0.0, 0.0]
+        self.unshown_time = 0.0
+        # since the filter last started: how far the wheels have turned (m, either
+        # way), and how many tag readings in a row have agreed with the estimate
+        self.driven_since_start = 0.0
+        self.tags_agreeing = 0
+        # when the last packet's reading was taken (USE_XRP_CLOCK; else when it
+        # arrived): the time the estimate is for
+        self.xrp_clock = RemoteClock()
+        self.time = 0.0
 
     # -------- results --------
     def take_nis(self):
@@ -209,11 +265,24 @@ class FusionCore:
 
     def fused(self):
         """The estimate as laptop_fusion sends it: the output point
-        (OUTPUT_POINT_AHEAD_OF_REAR_AXLE_M), heading, speed, and the x, y, theta covariance."""
+        (OUTPUT_POINT_AHEAD_OF_REAR_AXLE_M), heading, speed, and the x, y, theta covariance.
+        The tags' corrections are eased into it (TAG_SMOOTH_S); the filter itself isn't changed."""
         d = self.cfg["OUTPUT_POINT_AHEAD_OF_REAR_AXLE_M"]
-        return {"x": self.x + d * math.cos(self.theta), "y": self.y + d * math.sin(self.theta),
-                "theta": self.theta, "v": self.speed,
+        x, y, theta = (self.x - self.unshown[0], self.y - self.unshown[1], self.theta - self.unshown[2])
+        return {"x": x + d * math.cos(theta), "y": y + d * math.sin(theta),
+                "theta": theta, "v": self.speed,
                 "cov": self.ekf.get_uncertainty()[:3, :3].tolist()}
+
+    def recent_poses(self):
+        """The last POSE_HISTORY_S as fused() would give it now, [(time, x, y, theta), ...]:
+        what the tags have corrected since is in it, eased in the same way."""
+        d = self.cfg["OUTPUT_POINT_AHEAD_OF_REAR_AXLE_M"]
+        ux, uy, uth = self.unshown
+        out = []
+        for t, hx, hy, hth in self.pose_history:
+            th = hth - uth
+            out.append((t, hx - ux + d * math.cos(th), hy - uy + d * math.sin(th), th))
+        return out
 
     # -------- one packet --------
     def process(self, text, ip, now, tag_pose):
@@ -248,8 +317,14 @@ class FusionCore:
                 self.ekf = None
             self.xrp_ip = ip
             self.last_enc_seq = self.last_imu_seq = None
+            self.xrp_clock = RemoteClock()
             self.log(f"[XRP] locked onto {self.xrp_ip}")
         self.xrp_last_seen = now
+
+        # from here on, now is when the XRP took the reading, not when it got here
+        if cfg["USE_XRP_CLOCK"]:
+            now = self.xrp_clock.time(now, f["t_ms"] / 1000.0)
+        self.time = now
 
         if self.ekf is None:
             self.ekf = new_ekf(cfg)
@@ -257,6 +332,9 @@ class FusionCore:
             self.last_raw_heading = None
             self.pose_history = []
             self.ops = []
+            self.unshown = [0.0, 0.0, 0.0]
+            self.driven_since_start = 0.0
+            self.tags_agreeing = 0
             self.log(f"[EKF] Initialized for {ip}")
         ekf = self.ekf
         seq = f["seq"]
@@ -283,6 +361,7 @@ class FusionCore:
             self.last_enc_seq_time = now
             self.enc_l, self.enc_r = new_enc_l, new_enc_r
             self.total_driven_m += (self.enc_l + self.enc_r) / 2 * 2 * math.pi * cfg["WHEEL_RADIUS"]
+            self.driven_since_start += abs(self.enc_l + self.enc_r) / 2 * 2 * math.pi * cfg["WHEEL_RADIUS"]
             if self.enc_l != 0.0 or self.enc_r != 0.0:
                 self.moved_time = now
             self.enc_count += 1
@@ -353,9 +432,19 @@ class FusionCore:
         while self.pose_history and now - self.pose_history[0][0] > cfg["POSE_HISTORY_S"]:
             self.pose_history.pop(0)
 
+        # what's still unshown of the earlier corrections fades out
+        fade = math.exp(-(now - self.unshown_time) / cfg["TAG_SMOOTH_S"]) if cfg["TAG_SMOOTH_S"] > 0 else 0.0
+        self.unshown = [u * fade for u in self.unshown]
+        self.unshown_time = now
+
         # A new tag pose: the EKF's camera correction
         if tag_is_fresh and cfg["APPLY_CAMERA_CORRECTION"] and pose_w["time"] != self.last_tag_time:
+            before = (x, y, theta)
             x, y, theta, speed = self._tag(pose_w, now, x, y, theta, speed)
+            if cfg["TAG_SMOOTH_S"] > 0:
+                self.unshown[0] += x - before[0]
+                self.unshown[1] += y - before[1]
+                self.unshown[2] += ekf.wrap_pi(theta - before[2])
 
         self.x, self.y, self.theta, self.speed = x, y, theta, speed
         if now - self.last_print >= 1.0:
@@ -414,13 +503,16 @@ class FusionCore:
         while self.recent_heading_diffs and now - self.recent_heading_diffs[0][0] > cfg["TAG_HEADING_WINDOW_S"]:
             self.recent_heading_diffs.pop(0)
         gate = math.radians(cfg["TAG_HEADING_GATE_DEG"])
+        # not set off since the start: the kart can be parked at any angle, so the
+        # tags place it (TAG_PARKED_GAIN)
+        parked = cfg["TAG_PARKED_GAIN"] if self.driven_since_start < 0.03 and not rewind else 0.0
         if abs(heading_diff) > gate:
             diffs = [d for _, d in self.recent_heading_diffs]
             med = statistics.median(diffs)
             spread = statistics.median([abs(d - med) for d in diffs])
             consistent = (len(diffs) >= cfg["TAG_HEADING_MIN_READINGS"] and abs(med) > gate
                           and spread <= math.radians(cfg["TAG_HEADING_MAX_SPREAD_DEG"]))
-            if consistent and abs(med) > math.radians(cfg["TAG_HEADING_MAX_CONSISTENT_DEG"]):
+            if consistent and not parked and abs(med) > math.radians(cfg["TAG_HEADING_MAX_CONSISTENT_DEG"]):
                 # too big to be drift: probably this tag's facing in TAG_WORLD
                 heading_diff = 0.0
                 heading_ignored = True
@@ -452,6 +544,8 @@ class FusionCore:
         # kart's heading, for the per-tag summary
         ix, iy = meas_x - ref_x, meas_y - ref_y
         c_now, s_now = math.cos(ref_th), math.sin(ref_th)
+        agrees = math.hypot(ix, iy) < 0.04 and abs(raw_heading_diff) < math.radians(4.0)
+        self.tags_agreeing = self.tags_agreeing + 1 if agrees else 0
         cam_nis = ekf.camera_nis(meas_x, meas_y, meas_theta, noise_scale)
         self._record_nis("camera", cam_nis, 3)
         rejected = cam_nis > cfg["CAMERA_NIS_GATE"]
@@ -479,10 +573,16 @@ class FusionCore:
             ref_before = ref_th
             cx, cy, cth, cv = ekf.camera_correction(meas_x, meas_y, meas_theta, noise_scale)
             self.camera_used = True
+            # parked: more of what's left of the difference straight away (only with the
+            # heading: the position is worked out from it)
+            if heading_ignored:
+                parked = 0.0
+            if parked:
+                cx, cy, _ = ekf.shift(parked * (meas_x - cx), parked * (meas_y - cy))
             # The IMU's offset: a part of the heading difference that's left
             # (when the tag's heading is used at all, see TAG_HEADING_GAIN)
             if not heading_ignored:
-                cth = ekf.shift_heading(cfg["TAG_HEADING_GAIN"] * ekf.wrap_pi(meas_theta - cth))
+                cth = ekf.shift_heading(max(cfg["TAG_HEADING_GAIN"], parked) * ekf.wrap_pi(meas_theta - cth))
             # Heading follows the IMU, whose next correction would undo the
             # change, so the IMU's offset takes all of it (this is what
             # corrects gyro drift)

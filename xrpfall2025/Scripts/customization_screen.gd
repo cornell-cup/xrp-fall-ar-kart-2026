@@ -12,6 +12,7 @@ const CUSTOMIZATION_FILE := "user://customization.json"
 
 @onready var car_button_group: ButtonGroup = $CarOptions/Car1.button_group
 @onready var circuit_button: Button = $MapPanel/MapOptions/Map1
+@onready var moonside_button: Button = $MapPanel/MapOptions/Moonside
 @onready var custom_button: Button = $MapPanel/MapOptions/FileSelect
 @onready var custom_info: Label = $MapPanel/MapOptions/FileSelect/Info
 @onready var track_picker: Control = $TrackPicker
@@ -29,7 +30,9 @@ func _ready():
 	car_button_group.pressed.connect(func(_button): _update_checks())
 	_update_checks()
 
-	if LevelData.level_path != LevelData.DEFAULT_LEVEL_PATH:
+	if LevelData.level_path == LevelData.MOONSIDE_LEVEL_PATH:
+		moonside_button.button_pressed = true
+	elif LevelData.level_path != LevelData.DEFAULT_LEVEL_PATH:
 		_show_custom_track(LevelData.level_path)
 	track_picker.track_chosen.connect(_on_custom_track_selected)
 	track_picker.canceled.connect(_on_custom_track_canceled)
@@ -56,7 +59,13 @@ func _on_car_pressed(index: int) -> void:
 
 
 func _on_circuit_pressed() -> void:
-	LevelData.level_path = LevelData.DEFAULT_LEVEL_PATH
+	_choose_built_in(LevelData.DEFAULT_LEVEL_PATH)
+
+func _on_moonside_pressed() -> void:
+	_choose_built_in(LevelData.MOONSIDE_LEVEL_PATH)
+
+func _choose_built_in(path: String) -> void:
+	LevelData.level_path = path
 	custom_info.text = "Load from Track\nBuilder"
 
 func _on_file_select_pressed() -> void:
@@ -69,6 +78,8 @@ func _on_custom_track_selected(path: String) -> void:
 func _on_custom_track_canceled() -> void:
 	if LevelData.level_path == LevelData.DEFAULT_LEVEL_PATH:
 		circuit_button.button_pressed = true
+	elif LevelData.level_path == LevelData.MOONSIDE_LEVEL_PATH:
+		moonside_button.button_pressed = true
 	else:
 		custom_button.button_pressed = true
 

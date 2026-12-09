@@ -181,6 +181,10 @@ TAG_FRESHNESS_S = 0.3
 PRINT_EVERY_S = 2.0
 
 VIDEO_MAX_FPS = 30
+# Each frame is shown this long after a quick delivery would have been, so ones held up
+# by the Wi-Fi for less than this still come out on time and the video runs evenly. It's
+# added to the video's delay behind the steering. 0 = show each as soon as it comes
+VIDEO_HOLD_S = 0.04
 
 # fx, fy, cx, cy - for the camera's wide mode 
 Camera_params = [550.211, 548.004, 635.814, 359.188]
@@ -271,6 +275,8 @@ def control_thread():
         # seq: ack reponse
         # start: reset to (0, 0) facing forward
         #   tag_map: json file location, "default" (the tags loaded at launch) or null (no tags)
+        # located: ok = the tags have placed the kart since the start (one is in view and
+        #   its last few readings agree with the estimate), so there's no need to start over
         # record (dir: the folder to record in), lap_start, lap_end, build_map:
         #   the Track Builder's tag map, see track_mapper.py
 
@@ -297,6 +303,11 @@ def control_thread():
             reset_pose = True
             while reset_pose and running:
                 time.sleep(0.005)
+        elif cmd == "located":
+            with latest_fused_lock:
+                ok = tags_agreeing >= 5 and time.time() - last_tag_used < 1.0
+                print(f"[Tags] Go: {'the tags have placed the kart' if ok else 'not placed by a tag, starting from (0, 0)'} "
+                      f"(last {tags_agreeing} readings agree)")
         elif cmd == "record":
             try:
                 mapper.start(msg["dir"], camera_mounting(), fusion_config())
@@ -665,8 +676,11 @@ XRP_TICKS_PERIOD_MS = 1 << 30
 # movement since then is added to it first (see CAMERA_LATENCY_S)
 # How long after a frame is taken it reaches this script (Pi encode + network +
 # decode). Matching tag poses to the filter's past at the wrong time makes the
-# estimate lag or lead while driving
-CAMERA_LATENCY_S = 0.27
+# estimate lag or lead while driving, and pulls the heading off in every bend
+# until the next tag pulls it back. Measured from three recorded laps: while a tag
+# is in view, its direction in the picture plus the gyro has to point at one fixed
+# spot, which fits best at 0.17-0.18 (it was 0.27)
+CAMERA_LATENCY_S = 0.17
 # How much of the filter's recent past is kept for that comparison (must be more
 # than CAMERA_LATENCY_S)
 POSE_HISTORY_S = 1.0
@@ -692,9 +706,19 @@ TAG_HEADING_MAX_SPREAD_DEG = 4.0
 # camera's CAMERA_HEADING_VAR), so camera_correction() barely moves the heading, and
 # the next IMU packet undoes even that. But the IMU's error is an offset that
 # grows (gyro drift and under-counted turns), so each tag heading also moves the
-# IMU's offset this fraction of the remaining difference (0.05 per reading: ~80%
+# IMU's offset this fraction of the remaining difference (0.03 per reading: ~60%
 # over a 1 s tag pass of ~30 readings)
-TAG_HEADING_GAIN = 0.05
+TAG_HEADING_GAIN = 0.03
+# Until the kart first sets off after a start, each tag reading moves the heading and
+# the position this fraction of the difference. It's never parked exactly as it was when
+# the track was made, and this lets the tags find how it really stands during the
+# countdown, instead of everything in AR sliding into place over the first few metres
+TAG_PARKED_GAIN = 0.25
+# The tags' corrections reach the pose sent to the game gradually, about this many
+# seconds each, instead of at once, so the AR elements ease into place rather than
+# jump. Only what the game is sent: the filter takes them straight away. 0 = at once.
+# Longer = smoother, but they stay out of place for longer
+TAG_SMOOTH_S = 0.5
 # ...but a consistent difference bigger than this isn't gyro drift (that builds
 # up a few degrees per lap): it's more likely a tag whose facing in TAG_WORLD is
 # wrong, which would drag the heading round with it. Those are ignored, and
@@ -792,7 +816,12 @@ def suppress_stderr():
 # ============================================================
 latest_frame = None
 latest_frame_id = 0
-latest_frame_time = 0.0   # when latest_frame arrived, so tag poses can be matched to the filter's past
+# When latest_frame would have arrived without being held up (fusion_core.RemoteClock), so
+# tag poses can be matched to the filter's past
+latest_frame_time = 0.0
+# The frames not shown yet, [(frame, frame_time), ...], for VIDEO_HOLD_S
+frames_to_show = []
+frame_late_ms = []   # how late each was, for the status line
 latest_frame_lock = threading.Lock()
 
 latest_robot_pose_world = None
@@ -800,6 +829,13 @@ latest_robot_pose_lock = threading.Lock()
 
 latest_fused = None  # {"x", "y", "theta", "v", "cov"} (cov: 3x3 of x, y, theta)
 latest_fused_lock = threading.Lock()
+# The last second of it, [(time, x, y, theta), ...], for where the kart was when a
+# camera frame was taken (frame_pose)
+latest_poses = []
+# When the filter last used a tag, and how many readings in a row have agreed with it
+last_tag_used = 0.0
+tags_agreeing = 0
+xrp_late_ms = []   # how late each packet was, for the status line
 # NIS of each correction since the last debug packet, by sensor: kind -> [dof, [values]]
 # (guarded by latest_fused_lock)
 nis_pending = {}
@@ -898,6 +934,8 @@ def grabber_thread():
             print("[Camera] Failed to open, retrying in 3s...")
             cap.release(); time.sleep(3); continue
         print("[Camera] RTSP connected")
+        frame_clock = fusion_core.RemoteClock()
+        last_stamp = None
         fail = 0
         while running:
             ret, frame = cap.read()
@@ -908,10 +946,19 @@ def grabber_thread():
                     break
                 time.sleep(0.05); continue
             fail = 0
+            frame_time = time.time()
+            # the video carries the camera's own time for each frame
+            stamp = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
+            if last_stamp is not None and stamp > last_stamp:
+                frame_time = frame_clock.time(frame_time, stamp)
+            last_stamp = stamp
             with latest_frame_lock:
+                frames_to_show.append((frame, frame_time))
+                del frames_to_show[:-8]
+                frame_late_ms.append(frame_clock.late * 1000)
                 latest_frame = frame
                 latest_frame_id += 1
-                latest_frame_time = time.time()
+                latest_frame_time = frame_time
         cap.release()
         if running: time.sleep(2)
 
@@ -1066,7 +1113,7 @@ def sensor_ekf_thread():
     """Receives the XRP's packets and runs each through the fusion
     (fusion_core.FusionCore: which XRP to follow, the EKF's predict and
     corrections, the tag poses), then publishes the result."""
-    global latest_fused, x, y, theta, speed, enc_l, enc_r, heading, xrp_ip, xrp_last_seen
+    global latest_fused, latest_poses, last_tag_used, tags_agreeing, x, y, theta, speed, enc_l, enc_r, heading, xrp_ip, xrp_last_seen
     global pose_w, total_turned_raw, total_driven_m, imu_heading_offset, reset_pose
     print("[DEBUG] Entered sensor_ekf_thread()", flush=True)
 
@@ -1084,6 +1131,8 @@ def sensor_ekf_thread():
             # nothing is sent to the game until the next packet's fresh pose
             with latest_fused_lock:
                 latest_fused = None
+                latest_poses = []
+                tags_agreeing = 0
             reset_pose = False
         try:
             data, addr = sensor_sock.recvfrom(256)
@@ -1121,9 +1170,15 @@ def sensor_ekf_thread():
         imu_heading_offset = core.imu_heading_offset
         pose_w = core.pose_w
         fused = core.fused()
+        poses = core.recent_poses()
         nis = core.take_nis()
         with latest_fused_lock:
             latest_fused = fused
+            latest_poses = poses
+            tags_agreeing = core.tags_agreeing
+            if core.camera_used:
+                last_tag_used = now
+            xrp_late_ms.append(core.xrp_clock.late * 1000)
             for k, value, dof in nis:
                 entry = nis_pending.setdefault(k, [dof, []])
                 entry[0] = dof
@@ -1139,6 +1194,38 @@ def sensor_ekf_thread():
 godot_video_conn = None
 
 
+def take_late(values):
+    """A summary of these, in ms, and empties them."""
+    v = sorted(values[:])
+    del values[:len(v)]
+    return f"{v[len(v) // 2]:.0f} ms, 1 in 20 over {v[int(len(v) * 0.95)]:.0f}, worst {v[-1]:.0f}" if v else "none"
+
+
+def game_pose(x, y, theta):
+    """A fused pose as the game takes it: cm ahead of the start, cm to its left, heading in degrees."""
+    return y * 100, -(x * 100), math.degrees(theta)
+
+
+def frame_pose(frame_time):
+    """game_pose() of where the kart was when the camera frame that arrived at
+    frame_time was taken, or None if the XRP isn't being heard."""
+    with latest_fused_lock:
+        poses = latest_poses
+    taken = frame_time - CAMERA_LATENCY_S
+    if not poses or taken > poses[-1][0] + 0.3:
+        return None
+    # (just after a reset the frames are older than the poses: the kart was standing
+    # where the first one has it)
+    i = next((j for j, p in enumerate(poses) if p[0] >= taken), len(poses) - 1)
+    after, before = poses[i], poses[max(i - 1, 0)]
+    k = 0.0
+    if after[0] > before[0]:
+        k = min(max((taken - before[0]) / (after[0] - before[0]), 0.0), 1.0)
+    turn = (after[3] - before[3] + math.pi) % (2 * math.pi) - math.pi
+    return game_pose(before[1] + k * (after[1] - before[1]), before[2] + k * (after[2] - before[2]),
+                     before[3] + k * turn)
+
+
 def godot_video_server_thread():
     global godot_video_conn
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -1148,9 +1235,9 @@ def godot_video_server_thread():
     server.settimeout(0.5)
     print(f"[Video] TCP server on {GODOT_VIDEO_PORT}, waiting for Godot...")
 
-    last_sent_id = -1
     last_sent_t = 0.0
-    min_interval = 1.0 / VIDEO_MAX_FPS
+    # (a little under, so a steady 30 a second isn't held back by its own limit)
+    min_interval = 0.8 / VIDEO_MAX_FPS
     while running:
         if godot_video_conn is None:
             try:
@@ -1158,7 +1245,6 @@ def godot_video_server_thread():
                 conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
                 godot_video_conn = conn
                 print(f"[Video] Godot connected from {addr}")
-                last_sent_id = -1
             except socket.timeout:
                 continue
 
@@ -1166,15 +1252,14 @@ def godot_video_server_thread():
             time.sleep(0.002)
             continue
 
+        # the newest frame whose turn it is (any before it are too late to show)
+        frame = None
         with latest_frame_lock:
-            if latest_frame is None or latest_frame_id == last_sent_id:
-                frame = None
-            else:
-                frame = latest_frame
-                last_sent_id = latest_frame_id
+            while frames_to_show and time.time() >= frames_to_show[0][1] + VIDEO_HOLD_S:
+                frame, frame_time = frames_to_show.pop(0)
 
         if frame is None:
-            time.sleep(0.005)
+            time.sleep(0.002)
             continue
         last_sent_t = time.time()
 
@@ -1182,7 +1267,10 @@ def godot_video_server_thread():
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             h, w = rgb.shape[:2]
             data = rgb.tobytes()
-            header = struct.pack("!III", w, h, len(data))
+            # where the kart was in this picture goes with it, so the game can put the
+            # AR camera there as it shows it (1 or 0: whether there is one)
+            pose = frame_pose(frame_time)
+            header = struct.pack("!III", w, h, len(data)) + struct.pack("<4f", pose is not None, *(pose or (0, 0, 0)))
             godot_video_conn.sendall(header + data)
         except (BrokenPipeError, ConnectionResetError, OSError):
             print("[Video] Godot disconnected")
@@ -1297,11 +1385,8 @@ def main():
                 with latest_fused_lock:
                     fused = latest_fused
                 if xrp_heard and fused is not None:
-                    payload = json.dumps({
-                        "x": fused["y"] * 100,
-                        "y": -(fused["x"] * 100),
-                        "angle": math.degrees(fused["theta"]),
-                    })
+                    ahead, left, angle = game_pose(fused["x"], fused["y"], fused["theta"])
+                    payload = json.dumps({"x": ahead, "y": left, "angle": angle})
                     pose_sock.sendto(payload.encode(), (GODOT_HOST, GODOT_POSE_PORT))
                     send_debug_pose(pose_sock, fused)
                     sent_count += 1
@@ -1326,6 +1411,7 @@ def main():
                       f"(encoders) | {rate:.0f} poses/s to game")
                 print(f"[EKF]    fused x={x:.2f} y={y:.2f} m "
                       f"th={math.degrees(theta):+.0f}° v={speed:+.2f} m/s | {tag_info}")
+                print(f"[Timing] late by: XRP packets {take_late(xrp_late_ms)}, video frames {take_late(frame_late_ms)}")
                 sent_count = 0
                 last_print = now
 

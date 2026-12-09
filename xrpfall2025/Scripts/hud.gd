@@ -284,7 +284,7 @@ func _end_countdown():
 	else:
 		SoundManager.play_race_music()
 	
-	# wherever the XRP was put during the countdown is the start
+	# wherever the XRP was put during the countdown is where it starts from
 	NetworkReceiver.reset_fusion_position()
 	emit_signal("countdown_finished")
 

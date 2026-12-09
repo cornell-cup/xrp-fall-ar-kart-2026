@@ -211,6 +211,7 @@ class EkfRun:
             kind = core.process(text, ip, t, rec.tag_for(t, tag_time))
             if kind is None:
                 continue
+            t = core.time
             T.append(t)
             S.append((core.x, core.y, core.theta, core.speed))
             C.append(core.ekf.get_uncertainty()[:2, :2].copy())

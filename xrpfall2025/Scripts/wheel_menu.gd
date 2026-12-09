@@ -3,7 +3,8 @@ extends Node
 # Lets the steering wheel (NetworkReceiver's wheel_* values, from wheel_bridge.py)
 # run every menu, popup and the pause menu, with no mouse or keyboard:
 #   - turning the wheel moves between the buttons on screen (right = next,
-#     left = previous, in reading order); the d-pad does the same
+#     left = previous, in reading order)
+#   - the d-pad moves to the nearest button up, down, left or right
 #   - the gas pedal or A / cross presses the selected button
 #   - B / circle backs out (ui_cancel: closes popups, pauses a race); so does
 #     Options / menu
@@ -83,10 +84,14 @@ func _process(delta: float) -> void:
 	var buttons: int = receiver.wheel_buttons
 	var pressed := buttons & ~_last_buttons
 	_last_buttons = buttons
-	if pressed & (BUTTON_RIGHT | BUTTON_DOWN):
-		_step(1)
-	if pressed & (BUTTON_LEFT | BUTTON_UP):
-		_step(-1)
+	if pressed & BUTTON_UP:
+		_move(Vector2.UP)
+	if pressed & BUTTON_DOWN:
+		_move(Vector2.DOWN)
+	if pressed & BUTTON_LEFT:
+		_move(Vector2.LEFT)
+	if pressed & BUTTON_RIGHT:
+		_move(Vector2.RIGHT)
 	if pressed & BUTTON_A:
 		_press_selected()
 	if pressed & (BUTTON_B | BUTTON_MENU):
@@ -133,8 +138,67 @@ func _step(dir: int) -> void:
 		next = choices[0] if dir > 0 else choices[-1]
 	else:
 		next = choices[posmod(at + dir, choices.size())]
-	next.focus_mode = Control.FOCUS_ALL
-	next.grab_focus()
+	_select(next)
+
+
+func _select(button: Control) -> void:
+	button.focus_mode = Control.FOCUS_ALL
+	button.grab_focus()
+
+
+# Moves the selection to the nearest button in a direction, or leaves it where it
+# is if there's none that way. The first move just selects the first button
+func _move(dir: Vector2) -> void:
+	var choices := _buttons_in_front()
+	if choices.is_empty():
+		return
+	var current := get_viewport().gui_get_focus_owner()
+	if not choices.has(current):
+		_select(choices[0])
+		return
+	var from := current.get_global_rect()
+	var from_list := _scroll_list(current)
+	var best: Control = null
+	var best_score := INF
+	for c in choices:
+		if c == current:
+			continue
+		var to := c.get_global_rect()
+		var list := _scroll_list(c)
+		# rows scrolled out of view only count from inside their own list
+		if list != null and list != from_list and not list.get_global_rect().has_point(to.get_center()):
+			continue
+		var offset := to.get_center() - from.get_center()
+		var along := 0 if dir.x != 0.0 else 1   # the axis being moved along (x or y)
+		var across := 1 - along
+		# the gaps between the two buttons' edges (negative = they overlap)
+		var gap := absf(offset[along]) - (from.size[along] + to.size[along]) / 2.0
+		var side_gap := absf(offset[across]) - (from.size[across] + to.size[across]) / 2.0
+		if offset[along] * dir[along] <= 0.0 or gap < -minf(from.size[along], to.size[along]) / 2.0:
+			continue
+		# left and right stay in the same row
+		if along == 0 and side_gap >= 0.0:
+			continue
+		# nearest first; between equals, the one most in line
+		var score := maxf(gap, 0.0) + 2.0 * maxf(side_gap, 0.0) + 0.01 * absf(offset[across])
+		# a list is gone through to its end before leaving it
+		if from_list != null and list != from_list:
+			score += 100000.0
+		if score < best_score:
+			best_score = score
+			best = c
+	if best != null:
+		_select(best)
+
+
+# The scrolling list a button is in, or null
+func _scroll_list(button: Control) -> ScrollContainer:
+	var node := button.get_parent()
+	while node != null:
+		if node is ScrollContainer:
+			return node
+		node = node.get_parent()
+	return null
 
 
 # Presses the selected button (or selects the first one, if none is)

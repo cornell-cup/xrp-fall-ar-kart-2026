@@ -54,6 +54,8 @@ public partial class EnemyAi : Car
 	//furthest a lane can be from the middle of the road, as a fraction of a kart's width.
 	//0.7 keeps two karts in opposite lanes apart while leaving room on the inside of turns
 	private const float MAXLANEOFFSET = 0.7f;
+	//how fast the ai drives compared with its difficulty's speed (1 = full speed)
+	private const double SPEEDSCALE = 0.8;
 
 	// is this car going to rubberband to the player? 
 	// currently assumes only one player in the scene, 
@@ -305,6 +307,7 @@ public partial class EnemyAi : Car
 			maxSpeed = 30;
 			break;
 		}
+		maxSpeed *= SPEEDSCALE;
 	}
 
 	/// <summary>

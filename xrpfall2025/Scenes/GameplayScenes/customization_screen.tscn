@@ -376,12 +376,12 @@ layout_mode = 0
 offset_left = 1278.0
 offset_top = 258.0
 offset_right = 1836.0
-offset_bottom = 752.0
+offset_bottom = 836.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_map_panel")
 
 [node name="MapOptions" type="VBoxContainer" parent="MapPanel"]
 layout_mode = 2
-theme_override_constants/separation = 26
+theme_override_constants/separation = 20
 
 [node name="MapText" type="Label" parent="MapPanel/MapOptions"]
 layout_mode = 2
@@ -391,7 +391,7 @@ theme_override_font_sizes/font_size = 52
 text = "SELECT MAP"
 
 [node name="Map1" type="Button" parent="MapPanel/MapOptions" groups=["confirm_sfx"]]
-custom_minimum_size = Vector2(0, 168)
+custom_minimum_size = Vector2(0, 132)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -406,7 +406,7 @@ button_group = ExtResource("5_maps")
 script = ExtResource("hover_button")
 
 [node name="TrackIcon" type="Line2D" parent="MapPanel/MapOptions/Map1"]
-position = Vector2(34, 46)
+position = Vector2(34, 22)
 points = PackedVector2Array(14, 30, 36, 20, 62, 30, 84, 26, 100, 8, 118, 6, 128, 24, 124, 52, 104, 70, 64, 76, 22, 72, 6, 56)
 closed = true
 width = 12.0
@@ -417,9 +417,9 @@ antialiased = true
 [node name="Name" type="Label" parent="MapPanel/MapOptions/Map1"]
 layout_mode = 0
 offset_left = 196.0
-offset_top = 34.0
+offset_top = 14.0
 offset_right = 480.0
-offset_bottom = 96.0
+offset_bottom = 72.0
 theme_type_variation = &"DarkLabel"
 theme_override_fonts/font = ExtResource("7_black")
 theme_override_font_sizes/font_size = 46
@@ -428,15 +428,59 @@ text = "CIRCUIT"
 [node name="Info" type="Label" parent="MapPanel/MapOptions/Map1"]
 layout_mode = 0
 offset_left = 198.0
-offset_top = 96.0
+offset_top = 72.0
 offset_right = 480.0
-offset_bottom = 132.0
+offset_bottom = 108.0
+theme_override_colors/font_color = Color(0.357, 0.396, 0.471, 1)
+theme_override_font_sizes/font_size = 26
+text = "3 laps"
+
+[node name="Moonside" type="Button" parent="MapPanel/MapOptions" groups=["confirm_sfx"]]
+custom_minimum_size = Vector2(0, 132)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_styles/focus = SubResource("StyleBoxEmpty_none")
+theme_override_styles/hover_pressed = SubResource("StyleBoxFlat_map_selected")
+theme_override_styles/hover = SubResource("StyleBoxFlat_map_option")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_map_selected")
+theme_override_styles/normal = SubResource("StyleBoxFlat_map_option")
+toggle_mode = true
+button_group = ExtResource("5_maps")
+script = ExtResource("hover_button")
+
+[node name="TrackIcon" type="Line2D" parent="MapPanel/MapOptions/Moonside"]
+position = Vector2(34, 22)
+points = PackedVector2Array(14, 30, 36, 20, 62, 30, 84, 26, 100, 8, 118, 6, 128, 24, 124, 52, 104, 70, 64, 76, 22, 72, 6, 56)
+closed = true
+width = 12.0
+default_color = Color(0.616, 0, 1, 1)
+joint_mode = 2
+antialiased = true
+
+[node name="Name" type="Label" parent="MapPanel/MapOptions/Moonside"]
+layout_mode = 0
+offset_left = 196.0
+offset_top = 14.0
+offset_right = 480.0
+offset_bottom = 72.0
+theme_type_variation = &"DarkLabel"
+theme_override_fonts/font = ExtResource("7_black")
+theme_override_font_sizes/font_size = 46
+text = "MOONSIDE"
+
+[node name="Info" type="Label" parent="MapPanel/MapOptions/Moonside"]
+layout_mode = 0
+offset_left = 198.0
+offset_top = 72.0
+offset_right = 480.0
+offset_bottom = 108.0
 theme_override_colors/font_color = Color(0.357, 0.396, 0.471, 1)
 theme_override_font_sizes/font_size = 26
 text = "3 laps"
 
 [node name="FileSelect" type="Button" parent="MapPanel/MapOptions"]
-custom_minimum_size = Vector2(0, 168)
+custom_minimum_size = Vector2(0, 132)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -452,9 +496,9 @@ script = ExtResource("hover_button")
 [node name="IconBox" type="Panel" parent="MapPanel/MapOptions/FileSelect"]
 layout_mode = 0
 offset_left = 28.0
-offset_top = 26.0
-offset_right = 144.0
-offset_bottom = 142.0
+offset_top = 18.0
+offset_right = 124.0
+offset_bottom = 114.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_icon_box")
 
@@ -475,9 +519,9 @@ vertical_alignment = 1
 [node name="Name" type="Label" parent="MapPanel/MapOptions/FileSelect"]
 layout_mode = 0
 offset_left = 172.0
-offset_top = 26.0
+offset_top = 10.0
 offset_right = 480.0
-offset_bottom = 80.0
+offset_bottom = 56.0
 theme_type_variation = &"DarkLabel"
 theme_override_fonts/font = ExtResource("7_black")
 theme_override_font_sizes/font_size = 35
@@ -486,9 +530,9 @@ text = "CUSTOM TRACK"
 [node name="Info" type="Label" parent="MapPanel/MapOptions/FileSelect"]
 layout_mode = 0
 offset_left = 174.0
-offset_top = 80.0
+offset_top = 56.0
 offset_right = 480.0
-offset_bottom = 148.0
+offset_bottom = 122.0
 theme_override_colors/font_color = Color(0.357, 0.396, 0.471, 1)
 theme_override_font_sizes/font_size = 24
 text = "Load from Track
@@ -531,5 +575,6 @@ layout_mode = 1
 
 [connection signal="pressed" from="BackButton" to="." method="_on_back_button_pressed"]
 [connection signal="pressed" from="MapPanel/MapOptions/Map1" to="." method="_on_circuit_pressed"]
+[connection signal="pressed" from="MapPanel/MapOptions/Moonside" to="." method="_on_moonside_pressed"]
 [connection signal="pressed" from="MapPanel/MapOptions/FileSelect" to="." method="_on_file_select_pressed"]
 [connection signal="pressed" from="ConfirmButton" to="." method="_on_confirm_button_pressed"]
