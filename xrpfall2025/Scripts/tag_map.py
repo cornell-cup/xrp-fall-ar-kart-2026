@@ -43,7 +43,7 @@ TAG_FRAME = ("pupil_apriltags: origin at the tag centre, x right and y down as s
 VERSION = 1
 
 
-# ------------------------------------------------------------------ rotations
+# Rotations
 def quat_to_rot(q):
     """[w, x, y, z] (any length, normalised here) -> 3x3 rotation matrix."""
     w, x, y, z = np.asarray(q, float) / np.linalg.norm(q)
@@ -90,7 +90,7 @@ def facing_deg(T):
     return math.degrees(math.atan2(n[1], n[0]))
 
 
-# ------------------------------------------------------------------ file
+# File
 def save(path, tags, source="", family="tag36h11"):
     """tags: {id: {"T": 4x4, "size_m": s, optional "position_std_m", "angle_std_deg", "observations"}}"""
     out = {"version": VERSION, "world_frame": WORLD_FRAME, "tag_frame": TAG_FRAME,

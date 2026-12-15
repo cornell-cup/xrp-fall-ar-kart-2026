@@ -89,9 +89,7 @@ def import_fusion(fusion_dir):
     import fusion_core
 
 
-# ============================================================
 # Settings: what the sliders show, and their ranges
-# ============================================================
 # name -> (low, high, scale); scale: "lin", "log", "sign" (+1/-1) or "bool"
 MODEL_SETTINGS = {
     "WHEEL_RADIUS":   (0.030, 0.050, "lin"),
@@ -141,9 +139,7 @@ def fmt_value(v):
     return "{:.4g}".format(v) if (a == 0 or 1e-3 <= a < 1e4) else "{:.3e}".format(v)
 
 
-# ============================================================
 # A recording
-# ============================================================
 class Recording:
     def __init__(self, folder):
         self.folder = folder
@@ -194,9 +190,7 @@ class Recording:
         return self.tags[i][1] if i >= 0 else None
 
 
-# ============================================================
 # Re-running the EKF
-# ============================================================
 class EkfRun:
     """fusion_core.FusionCore run over a recording."""
 
@@ -245,9 +239,7 @@ class EkfRun:
         return out
 
 
-# ============================================================
 # The twin
-# ============================================================
 class Twin:
     """The recorded inputs through car_model, from the EKF's state at the start
     and at each resync."""
@@ -319,8 +311,7 @@ def horizon_ends(times, resyncs, t_end):
 
 def metrics(rec, ekf, twin):
     m = {}
-    # twin speed vs the encoders (as wheel speed, which is what the encoders
-    # measure: faster than the kart in turns, see TURN_SLIP)
+    # twin speed vs the encoders (as wheel speed, see TURN_SLIP)
     sel = (ekf.enc_t >= twin.ts[0]) & (ekf.enc_t <= twin.ts[-1])
     if sel.any():
         i = twin.idx(ekf.enc_t[sel])
@@ -388,11 +379,9 @@ def print_metrics(m):
             k, avg, dof, lo, hi, 100 * above, n, verdict))
 
 
-# ============================================================
 # Fitting the model
-# ============================================================
-# Settings that change how the EKF reads the encoders, not only the twin: fitting
-# these re-runs the EKF each time, and the EKF's own error vs the tags counts too
+# Settings that also change how the EKF reads the encoders: fitting them re-runs the
+# EKF, and its error vs the tags counts too
 EKF_COUPLED = {"WHEEL_RADIUS", "TURN_SLIP"}
 
 
@@ -463,9 +452,7 @@ def fit(rec, ekf, cfg, names, resync_s, max_evals=None):
     return cfg
 
 
-# ============================================================
 # Drawing
-# ============================================================
 def car_outline(x, y, th, cfg):
     L, half = cfg["WHEELBASE"], cfg["CAR_WIDTH"] / 2 + 0.01
     body = [(-0.03, -half), (L + 0.03, -half), (L + 0.03, half), (-0.03, half)]
@@ -526,7 +513,6 @@ def draw_frame(img, rec, ekf, twin, cfg, frame_i, delay, opts, extra_lines):
         cv2.rectangle(img, (cx - 7, cy - 7), (cx + 7, cy + 7), col, 2, cv2.LINE_AA)
         cv2.line(img, (cx, cy), po.ipt(tip), col, 1, cv2.LINE_AA)
 
-    # the twin
     if twin.covers(tw):
         i = int(twin.idx(tw))
         tx, ty, tth, tv = twin.states[i]
@@ -582,9 +568,7 @@ def draw_timeline(img, rec, twin, t_now):
     cv2.line(img, (px(t_now), y0 - 3), (px(t_now), y1 + 3), (255, 255, 255), 2)
 
 
-# ============================================================
 # Settings files
-# ============================================================
 TUNABLE = list(MODEL_SETTINGS) + list(EKF_SETTINGS)
 
 
@@ -632,9 +616,7 @@ def save_settings(path, cfg, rec_cfg):
         print("[Twin] Changed from the recording:\n    " + "\n    ".join(lines))
 
 
-# ============================================================
 # Interactive player
-# ============================================================
 class Player:
     def __init__(self, rec, cfg, args):
         self.rec, self.cfg, self.args = rec, cfg, args
@@ -656,7 +638,7 @@ class Player:
         self.m = metrics(self.rec, self.ekf, self.twin)
         self.run_ms = (time.time() - t) * 1000
 
-    # --- video ---
+    # Video
     def read(self, i):
         if i == self.frame_i:
             return self.frame
@@ -683,7 +665,7 @@ class Player:
     def start_clock(self):
         self.wall0, self.vid0 = time.time(), self.rec.frame_t[self.i]
 
-    # --- sliders ---
+    # Sliders
     @staticmethod
     def to_pos(spec, v):
         lo, hi, scale = spec
@@ -783,7 +765,7 @@ class Player:
                 cv2.putText(img, v, (300, 20 + 22 * r), cv2.FONT_HERSHEY_SIMPLEX, 0.5, col, 1, cv2.LINE_AA)
             cv2.imshow(win, img)
 
-    # --- main loop ---
+    # Main loop
     def run_gui(self):
         win = "Digital twin replay"
         cv2.namedWindow(win, cv2.WINDOW_NORMAL)
@@ -901,9 +883,6 @@ def export_video(rec, ekf, twin, cfg, delay, m, path):
     print("[Export] Wrote {} frames to {}".format(done, path))
 
 
-# ============================================================
-# Main
-# ============================================================
 def main():
     ap = argparse.ArgumentParser(description="Re-run the fusion and the digital twin on a recording, over its video")
     ap.add_argument("run", help="run folder from twin_record.py")

@@ -134,7 +134,6 @@ func _on_continue_pressed() -> void:
 	SceneTransition.change_scene(TITLE_SCENE)
 
 
-# Same as the title screen's quit: let the back sound play, then close (stopping fusion too)
 func _on_quit_pressed() -> void:
 	quit_button.disabled = true
 	await get_tree().create_timer(SoundManager.back_sfx.get_length()).timeout

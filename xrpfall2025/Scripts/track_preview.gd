@@ -82,7 +82,7 @@ func _draw() -> void:
 
 func _draw_grid(step: float) -> void:
 	var half := size / 2.0 / _scale
-	var inset := 4.0   # inside the border
+	var inset := 4.0
 	for i in range(int(ceil((_middle.x - half.x) / step)), int(floor((_middle.x + half.x) / step)) + 1):
 		var x := _to_panel(Vector2(i * step, 0)).x
 		draw_line(Vector2(x, inset), Vector2(x, size.y - inset), Color(LIGHT_GREY, 0.35 if i == 0 else 0.13), 2.0 if i == 0 else 1.0)
@@ -91,7 +91,6 @@ func _draw_grid(step: float) -> void:
 		draw_line(Vector2(inset, y), Vector2(size.x - inset, y), Color(LIGHT_GREY, 0.35 if i == 0 else 0.13), 2.0 if i == 0 else 1.0)
 
 
-# A white line across the road at the start, with an arrow the way the race goes
 func _draw_start(width: float) -> void:
 	var at := _to_panel(Vector2.ZERO)
 	draw_line(at - Vector2(width / 2.0, 0), at + Vector2(width / 2.0, 0), WHITE, 5.0)

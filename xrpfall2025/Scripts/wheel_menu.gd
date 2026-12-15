@@ -1,25 +1,20 @@
 extends Node
 
-# Lets the steering wheel (NetworkReceiver's wheel_* values, from wheel_bridge.py)
-# run every menu, popup and the pause menu, with no mouse or keyboard:
-#   - turning the wheel moves between the buttons on screen (right = next,
-#     left = previous, in reading order)
-#   - the d-pad moves to the nearest button up, down, left or right
+# Runs every menu, popup and the pause menu from the steering wheel:
+#   - turning steps through the buttons (right = next, in reading order)
+#   - the d-pad moves to the nearest button in that direction
 #   - the gas pedal or A / cross presses the selected button
-#   - B / circle backs out (ui_cancel: closes popups, pauses a race); so does
-#     Options / menu
-# Steering and the gas only do this when not driving (menus, popups, paused),
-# so they still drive in a race; the wheel's buttons work everywhere (that's how
-# the Track Builder's buttons are reached while driving).
-# Only the buttons in front are used: when a popup covers the screen, just its own.
+#   - B / circle or Options / menu backs out (ui_cancel)
+# Steering and gas only do this when not driving; the buttons work everywhere.
+# Only buttons in front are used (just a popup's own while it covers the screen).
 
-# Turning past this many degrees steps once; it has to come back under
-# STEER_REARM_DEG before stepping again, or be held for STEER_REPEAT_S
+# Turning past this steps once; again after coming back under STEER_REARM_DEG or
+# holding for STEER_REPEAT_S
 const STEER_STEP_DEG: float = 35.0
 const STEER_REARM_DEG: float = 15.0
 const STEER_REPEAT_S: float = 0.45
-# The gas pedal presses the selected button past PEDAL_PRESS and has to come back
-# under PEDAL_RELEASE first (so a pedal held from driving doesn't press anything)
+# The gas presses past PEDAL_PRESS, after first coming under PEDAL_RELEASE (so a
+# pedal held from driving doesn't press)
 const PEDAL_PRESS: float = 0.6
 const PEDAL_RELEASE: float = 0.2
 
@@ -32,12 +27,11 @@ const BUTTON_DOWN: int = 0x0200
 const BUTTON_LEFT: int = 0x0400
 const BUTTON_RIGHT: int = 0x0800
 
-# A screen-covering backdrop (a popup's dim, the pause menu's background) is
-# anything visible that catches the mouse and covers this much of the screen
+# A visible, mouse-catching control covering this much of the screen is a backdrop
+# (a popup's dim, the pause menu's background)
 const COVER_FRACTION: float = 0.9
 
-# The mouse cursor hides after this many seconds without the mouse moving, and
-# comes back as soon as it moves
+# The cursor hides after this long without mouse movement
 const CURSOR_HIDE_S: float = 3.0
 var _mouse_still_s := 0.0
 
@@ -80,7 +74,6 @@ func _process(delta: float) -> void:
 		return
 	var driving: bool = receiver._in_gameplay()
 
-	# ---- buttons (everywhere) ----
 	var buttons: int = receiver.wheel_buttons
 	var pressed := buttons & ~_last_buttons
 	_last_buttons = buttons
@@ -97,7 +90,6 @@ func _process(delta: float) -> void:
 	if pressed & (BUTTON_B | BUTTON_MENU):
 		_send_action("ui_cancel")
 
-	# ---- steering and gas (only when not driving) ----
 	if driving:
 		_steer_dir = 0
 		_gas_armed = false
@@ -125,8 +117,6 @@ func _process(delta: float) -> void:
 		_press_selected()
 
 
-# Moves the selection to the next (1) or previous (-1) button in front. The
-# first step just selects one
 func _step(dir: int) -> void:
 	var choices := _buttons_in_front()
 	if choices.is_empty():
@@ -146,8 +136,6 @@ func _select(button: Control) -> void:
 	button.grab_focus()
 
 
-# Moves the selection to the nearest button in a direction, or leaves it where it
-# is if there's none that way. The first move just selects the first button
 func _move(dir: Vector2) -> void:
 	var choices := _buttons_in_front()
 	if choices.is_empty():
@@ -165,13 +153,13 @@ func _move(dir: Vector2) -> void:
 			continue
 		var to := c.get_global_rect()
 		var list := _scroll_list(c)
-		# rows scrolled out of view only count from inside their own list
+		# rows scrolled out of view are only reachable from inside their list
 		if list != null and list != from_list and not list.get_global_rect().has_point(to.get_center()):
 			continue
 		var offset := to.get_center() - from.get_center()
 		var along := 0 if dir.x != 0.0 else 1   # the axis being moved along (x or y)
 		var across := 1 - along
-		# the gaps between the two buttons' edges (negative = they overlap)
+		# gaps between the two buttons' edges (negative = overlapping)
 		var gap := absf(offset[along]) - (from.size[along] + to.size[along]) / 2.0
 		var side_gap := absf(offset[across]) - (from.size[across] + to.size[across]) / 2.0
 		if offset[along] * dir[along] <= 0.0 or gap < -minf(from.size[along], to.size[along]) / 2.0:
@@ -179,9 +167,9 @@ func _move(dir: Vector2) -> void:
 		# left and right stay in the same row
 		if along == 0 and side_gap >= 0.0:
 			continue
-		# nearest first; between equals, the one most in line
+		# nearest first; on a tie, the one most in line
 		var score := maxf(gap, 0.0) + 2.0 * maxf(side_gap, 0.0) + 0.01 * absf(offset[across])
-		# a list is gone through to its end before leaving it
+		# finish a list before leaving it
 		if from_list != null and list != from_list:
 			score += 100000.0
 		if score < best_score:
@@ -191,7 +179,6 @@ func _move(dir: Vector2) -> void:
 		_select(best)
 
 
-# The scrolling list a button is in, or null
 func _scroll_list(button: Control) -> ScrollContainer:
 	var node := button.get_parent()
 	while node != null:
@@ -218,8 +205,8 @@ func _send_action(action: String) -> void:
 		Input.parse_input_event(event)
 
 
-# The buttons (and text boxes) that can be used right now, in reading order:
-# visible, enabled, and in front of the last screen-covering backdrop
+# Usable buttons and text boxes in reading order: visible, enabled, and in front of
+# the last backdrop
 func _buttons_in_front() -> Array[Control]:
 	var drawn: Array = []   # [layer, order, control], in the order they're drawn
 	_collect(get_tree().root, 0, drawn)

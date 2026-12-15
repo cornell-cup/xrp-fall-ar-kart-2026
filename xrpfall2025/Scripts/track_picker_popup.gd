@@ -17,13 +17,11 @@ const UI_THEME := preload("res://Assets/ar_kart_ui/godot/ar_kart_theme.tres")
 @onready var empty_label: Label = $Card/Column/Empty
 @onready var scroll: ScrollContainer = $Card/Column/Scroll
 @onready var cancel_button: Button = $Card/Column/CancelButton
-# "DELETE TRACK?", over the list
 @onready var confirm: Control = $Confirm
 @onready var confirm_card: PanelContainer = $Confirm/Card
 @onready var confirm_title: Label = $Confirm/Card/Column/Title
 @onready var confirm_details: Label = $Confirm/Card/Column/Details
 
-# The track the confirm popup is asking about
 var _confirm_path := ""
 
 
@@ -168,7 +166,6 @@ func _delete_confirmed() -> void:
 	if err != OK:
 		push_error("[TrackPicker] couldn't delete %s (error %d)" % [path, err])
 		return
-	# its tag map too, if it has one
 	var tag_map := path.get_basename() + ".json"
 	if FileAccess.file_exists(tag_map):
 		DirAccess.remove_absolute(tag_map)

@@ -69,7 +69,6 @@ class Kart:
         self.running = True
         self.lock = threading.Lock()
         self.send_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        # sensor state
         self.heading_unwrapped = None   # IMU heading, unwrapped, radians
         self.last_heading = None
         self.enc = None                 # (total_l, total_r) revolutions

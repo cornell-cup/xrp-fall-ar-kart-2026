@@ -1,6 +1,5 @@
 extends Control
 
-@onready var background: Control = $Background
 
 const CORNELL_CUP_URL := "https://www.cornellcuprobotics.com/"
 const XRP_URL := "https://www.experiential.bot/xrp"
@@ -19,13 +18,11 @@ func _on_logo_card_input(event: InputEvent, url: String) -> void:
 
 func _on_start_button_pressed() -> void:
 	SceneTransition.change_scene("res://Scenes/GameplayScenes/customization_screen.tscn")
-	pass
 
 
 func _on_free_play_pressed() -> void:
 	SceneTransition.change_scene("res://Scenes/GameplayScenes/free_play.tscn")
-	pass
-	
+
 
 func _on_quit_pressed() -> void:
 	$QuitButton.disabled = true

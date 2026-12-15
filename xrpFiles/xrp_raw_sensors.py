@@ -24,9 +24,7 @@ import machine
 from machine import Timer
 from XRPLib.defaults import *
 
-# ============================================================
 # WiFi Config
-# ============================================================
 # Networks to join, in order of preference. The XRP joins whichever one
 # it can see, so the same file works on any of them.
 # Open network -> password "" (giving a password to an open network makes
@@ -61,9 +59,7 @@ SENSOR_HEARTBEAT_MS = 100
 # A heading change smaller than this (radians) isn't a new IMU reading
 IMU_MIN_CHANGE_RAD = 0.0005
 
-# ============================================================
 # Robot config
-# ============================================================
 JOYSTICK_DEADBAND = 0.05
 
 # Kept low to limit the motors' current draw (brownout protection)
@@ -94,9 +90,7 @@ ENCODER_PERCENT_OFFSET = 1/0.95 # based on empirical data gathered (the encoders
 STEER_CENTER_DEG = 100.0
 STEER_RANGE_DEG = 40
 
-# ============================================================
 # Electronic differential
-# ============================================================
 # Both rear wheels used to be driven at the same speed, but in a turn the inner
 # wheel's path is shorter than the outer one's, so one of them had to slip (the
 # encoders read ~20% fast at full lock). Each wheel is now driven at the speed
@@ -144,9 +138,7 @@ GAMEPAD_TIMEOUT_MS = 300
 # How often the failsafe timer checks for a lost connection
 FAILSAFE_CHECK_MS = 50
 
-# ============================================================
 # Hardware watchdog
-# ============================================================
 # Reboots the board (which stops the motors) if the script stops checking in,
 # e.g. if the WiFi driver hangs. Once started it can't be stopped, so after
 # stopping the script from XRPCode/Thonny, run it again or the board resets.
@@ -154,16 +146,12 @@ FAILSAFE_CHECK_MS = 50
 WATCHDOG_ENABLED = True
 WATCHDOG_TIMEOUT_MS = 8000   # the RP2040 maximum is ~8.3 s
 
-# ============================================================
 # Silent-failure detection
-# ============================================================
 DEAF_THRESHOLD_MS = 2000
 DEAF_SEND_ERRORS_MIN = 5
 HEARTBEAT_EVERY_MS = 5000
 
-# ============================================================
 # Battery voltage logging (to catch brownouts)
-# ============================================================
 # Voltage is sampled this often and the lowest reading is kept, so short dips
 # between log lines still show up as "min"
 VOLTAGE_SAMPLE_MS = 20
@@ -172,9 +160,7 @@ VOLTAGE_SAMPLE_MS = 20
 LOAD_LOG_THROTTLE = 0.5
 LOAD_LOG_EVERY_MS = 500
 
-# ============================================================
 # Logging
-# ============================================================
 LOG_PATH = "/xrp_log.txt"
 LOG_MAX_BYTES = 50 * 1024
 LOG_TO_PRINT = True
@@ -306,9 +292,7 @@ def log_warn(tag, msg):  log("WARN ", tag, msg)
 def log_error(tag, msg): log("ERROR", tag, msg)
 
 
-# ============================================================
 # Watchdog, reset cause and battery helpers
-# ============================================================
 _wdt = None
 
 def start_watchdog():
@@ -384,9 +368,7 @@ def battery_str(v=None):
         v = battery_voltage()
     return "{:.2f}V".format(v) if v is not None else "n/a"
 
-# ============================================================
 # Heading helpers
-# ============================================================
 HEADING_SIGN = 1.0
 # Heading reported at startup: 90°, the start heading in fusion's map frame.
 # (Gyro drift is corrected below while parked, and by fusion from the AprilTags.)
@@ -424,9 +406,7 @@ def imu_heading_rad():
     return wrap_pi( HEADING_OFFSET - (HEADING_SIGN * math.radians(roll_deg)))
 
 
-# ============================================================
 # Gyro recalibration while parked
-# ============================================================
 # The boot calibration is off if the XRP moved during it, and then the heading
 # drifts steadily (~9°/s seen). Whenever the wheels haven't turned for
 # RECAL_WINDOW_S, the heading change over that time is that error, so it's added
@@ -478,9 +458,7 @@ def recalibrate_gyro_if_still(total_l, total_r, driving):
         log_info("IMU", "recalibrated while parked: heading was drifting {:+.1f} deg/s".format(rate))
 
 
-# ============================================================
 # Joystick state
-# ============================================================
 joy_x = 0.0
 joy_y = 0.0
 gamepad_active = False
@@ -519,9 +497,7 @@ def parse_gamepad_bytes(data):
     return True
 
 
-# ============================================================
 # WiFi
-# ============================================================
 wlan = network.WLAN(network.STA_IF)
 
 # 0xa11140 is the Pico W's "no power saving" setting (PM_NONE in newer firmware)
@@ -555,9 +531,7 @@ def stop_motors():
     servo_three.set_angle(STEER_CENTER_DEG)
 
 
-# ============================================================
 # Connection-loss failsafe
-# ============================================================
 # Runs on its own timer, so it stops the kart even while the main loop is
 # stuck (e.g. blocked for seconds reconnecting to WiFi).
 failsafe_tripped = False
@@ -709,9 +683,7 @@ def force_recover():
     return False
 
 
-# ============================================================
 # Sockets
-# ============================================================
 def create_sockets():
     sock_send = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
@@ -724,9 +696,7 @@ def create_sockets():
     return sock_send, sock_recv
 
 
-# ============================================================
 # Boot
-# ============================================================
 _log_init()
 _init_battery_sense()
 log_info("BOOT", "starting xrp_raw_sensors.py (MAX_RPM={}, ramp={}/s up {}/s down, steer {} deg/s, encoders {} Hz, IMU {} Hz, differential {})".format(
@@ -755,9 +725,7 @@ log_info("MOTOR", "connection-loss failsafe on ({} ms timeout)".format(GAMEPAD_T
 # Started after the 3 s IMU calibration; fed in the main loop and in every long wait
 start_watchdog()
 
-# ============================================================
 # Main loop
-# ============================================================
 def main():
     global joy_x, joy_y, gamepad_active, gamepad_last_recv, failsafe_tripped
     global controller_ip
@@ -835,7 +803,7 @@ def main():
         loop_dt_s = min(0.05, time.ticks_diff(now, last_loop) / 1000.0)
         last_loop = now
 
-        # ---- Battery voltage sampling ----
+        # Battery voltage sampling
         if time.ticks_diff(now, last_v_sample) >= VOLTAGE_SAMPLE_MS:
             last_v_sample = now
             v = battery_voltage()
@@ -848,7 +816,7 @@ def main():
                     applied_throttle, battery_str(v), battery_str(v_min_load) if v_min_load is not None else "n/a"))
                 v_min_load = None
 
-        # ---- Periodic heartbeat ----
+        # Periodic heartbeat
         if time.ticks_diff(now, last_heartbeat) > HEARTBEAT_EVERY_MS:
             last_heartbeat = now
             try:
@@ -869,7 +837,7 @@ def main():
             except Exception as e:
                 log_warn("HEART", "status read failed: " + str(e))
 
-        # ---- WiFi check every 2s ----
+        # WiFi check every 2s
         if time.ticks_diff(now, last_wifi_check) > 2000:
             last_wifi_check = now
 
@@ -931,7 +899,7 @@ def main():
                     consecutive_send_errors = 0
                 continue
 
-        # ---- Receive gamepad ----
+        # Receive gamepad
         try:
             while True:
                 data, addr = sock_recv.recvfrom(64)
@@ -963,7 +931,7 @@ def main():
         except OSError:
             pass
 
-        # ---- Gamepad input timeout ----
+        # Gamepad input timeout
         if gamepad_active and time.ticks_diff(now, gamepad_last_recv) > GAMEPAD_TIMEOUT_MS:
             gamepad_active = False
             joy_x = 0.0
@@ -978,73 +946,8 @@ def main():
             gp_stops += 1
             log_warn("GAMEPAD", "connection lost, failsafe stopped motors")
 
-        # ---- Apply commands, with throttle ramping ----
-        # (only while connected: on connection loss the motors stop at once)
+        # Apply steering and throttle only while connected.
         if gamepad_active:
-
-            ## DIFFERENTIAL DRIVE 2 BELOW ##
-
-            # servo_three.set_angle(STEER_CENTER_DEG)
-
-            # target = max(-1.0, min(1.0, joy_y))
-            # target3 = max(-1.0, min(1.0, joy_x))
-            # slowing down (toward zero) and speeding up each have their own ramp
-            # slowing = (applied_throttle > 0 and target < applied_throttle) or \
-            #             (applied_throttle < 0 and target > applied_throttle)
-            # ramp = THROTTLE_RAMP_DOWN_PER_SEC if slowing else THROTTLE_RAMP_PER_SEC
-            # max_step = ramp * loop_dt_s
-            # new_throttle = applied_throttle + max(-max_step, min(max_step, target - applied_throttle))
-            # # when reversing, the slowing ramp only goes as far as stopped (which
-            # # clears the speed controllers, below); the other direction then
-            # # builds up at the speeding-up rate
-            # if slowing and new_throttle * applied_throttle < 0:
-            #     new_throttle = 0.0
-            # applied_throttle = new_throttle
-
-            # if abs(applied_throttle) < JOYSTICK_DEADBAND:
-            # #     stop_drive()
-            # # else:
-            # target_rpm = clamp(target, -1.0, 1.0) * MAX_DRIVE_RPM
-            # target_rpm3 = clamp(target3, -1.0, 1.0) * MAX_DRIVE_RPM
-            # motor_three.set_speed(target_rpm3)
-            # motor_four.set_speed(target_rpm)
-
-
-            # if abs(applied_throttle) >= JOYSTICK_DEADBAND or abs(applied_steer - STEER_CENTER_DEG) > 1.0:
-            #     note_driving()
-
-            # # ## DIFFERENTIAL DRIVE 1 BELOW ##
-
-            # servo_three.set_angle(STEER_CENTER_DEG)
-
-            # target = max(-1.0, min(1.0, joy_y))
-            # # slowing down (toward zero) and speeding up each have their own ramp
-            # slowing = (applied_throttle > 0 and target < applied_throttle) or \
-            #           (applied_throttle < 0 and target > applied_throttle)
-            # ramp = THROTTLE_RAMP_DOWN_PER_SEC if slowing else THROTTLE_RAMP_PER_SEC
-            # max_step = ramp * loop_dt_s
-            # new_throttle = applied_throttle + max(-max_step, min(max_step, target - applied_throttle))
-            # # when reversing, the slowing ramp only goes as far as stopped (which
-            # # clears the speed controllers, below); the other direction then
-            # # builds up at the speeding-up rate
-            # if slowing and new_throttle * applied_throttle < 0:
-            #     new_throttle = 0.0
-            # applied_throttle = new_throttle
-
-            # if abs(applied_throttle) < JOYSTICK_DEADBAND:
-            #     stop_drive()
-            # else:
-            #     turning = max(-1.0, min(1.0, joy_x)) * (MAX_DRIVE_RPM/2)
-            #     target_rpm = clamp(applied_throttle, -1.0, 1.0) * MAX_DRIVE_RPM
-            #     motor_three.set_speed(target_rpm - turning)
-            #     motor_four.set_speed(target_rpm + turning)
-
-
-            # if abs(applied_throttle) >= JOYSTICK_DEADBAND or abs(applied_steer - STEER_CENTER_DEG) > 1.0:
-            #     note_driving()
-
-            # ## ACKERMANN BELOW ##
-
             target = max(-1.0, min(1.0, joy_y))
             # slowing down (toward zero) and speeding up each have their own ramp
             slowing = (applied_throttle > 0 and target < applied_throttle) or \
@@ -1081,7 +984,7 @@ def main():
             # stop_motors() re-centers the servo whenever control is lost
             applied_steer = STEER_CENTER_DEG
 
-        # ---- Sensor packets ----
+        # Sensor packets
         # The encoders and the IMU are read on their own schedules, and each new
         # reading goes out straight away in its own packet (format at the top of
         # the file), so the laptop can apply each correction as it arrives
@@ -1141,9 +1044,7 @@ def main():
         time.sleep_ms(LOOP_SLEEP_MS)
 
 
-# ============================================================
 # Top-level guard
-# ============================================================
 try:
     main()
 except KeyboardInterrupt:

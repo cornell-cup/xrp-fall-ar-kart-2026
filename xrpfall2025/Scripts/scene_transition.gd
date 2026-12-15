@@ -90,11 +90,10 @@ func _draw_bands() -> void:
 func _band_t(p: float, order: int) -> float:
 	var start = order * STAGGER
 	var t = clampf((p - start) / (1.0 - (COLORS.size() - 1) * STAGGER), 0.0, 1.0)
-	return ease(t, -2.2)   # ease in and out
+	return ease(t, -2.2)
 
 
 func draw_band(left: float, width: float, height: float, color: Color) -> void:
-	# a parallelogram leaning right, like the menu streaks
 	_wipe.draw_colored_polygon(PackedVector2Array([
 		Vector2(left + SLANT, 0), Vector2(left + SLANT + width, 0),
 		Vector2(left + width, height), Vector2(left, height),

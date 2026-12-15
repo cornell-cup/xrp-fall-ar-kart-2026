@@ -40,7 +40,6 @@ func _ready() -> void:
 	var normal = get_theme_stylebox("normal") if is_class("Button") else null
 	if normal is StyleBoxFlat:
 		_corner = normal.corner_radius_top_left
-		# a stronger hover colour than the theme's
 		var hover = get_theme_stylebox("hover")
 		if hover is StyleBoxFlat:
 			hover = hover.duplicate()
@@ -76,7 +75,6 @@ func _ready() -> void:
 	_on_resized()
 	mouse_entered.connect(_on_hover)
 	mouse_exited.connect(_on_unhover)
-	# selected with the steering wheel (WheelMenu) looks the same as hovered
 	focus_entered.connect(_on_hover)
 	focus_exited.connect(_on_unhover)
 
@@ -105,7 +103,6 @@ func _on_hover() -> void:
 	if _panel_hover:
 		add_theme_stylebox_override("panel", _panel_hover)
 	_animate(1.0, GROW, IN_S)
-	# a slow pulse of the outline while the mouse stays on it
 	if _pulse:
 		_pulse.kill()
 	_pulse = create_tween().set_loops()

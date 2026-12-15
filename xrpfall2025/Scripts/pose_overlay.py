@@ -69,24 +69,14 @@ from collections import deque
 import numpy as np
 import cv2
 
-# ============================================================
 # Config
-# ============================================================
 
-# Floor points with known coordinates in laptop_fusion's map frame (metres),
-# clicked in the overhead image to line the two up: the floor under the centre of
-# each AprilTag. Each is the middle of that tag's gate, the average of its two
-# ends (x1/y1 and x2/y2 for each tag in laptop_fusion.py).
+# Floor points with known map coordinates (metres), clicked in the overhead image
+# to line it up: the floor under each tag's centre (the middle of its gate's ends).
+# Click the floor below the tag, not the tag: raised points look shifted.
 #
-# Click the floor directly below each tag's centre, not the tag itself: the tags
-# hang above the floor (tags 0 and 3 about 35 cm up), and from an overhead camera
-# a raised point looks shifted away from the middle of the picture.
-#
-# The overhead camera's wide lens bends the picture (straight walls curve near
-# the edges), which a flat perspective fit can't follow: drawn positions were
-# off near the ends of the track. With 6 or more points, the overhead camera is
-# fitted as a real camera with lens distortion instead (see fit_floor_model), so
-# spread the points out, including at the ends. With fewer, the flat fit is used.
+# With 6 or more points the camera is fitted with lens distortion (fit_floor_model),
+# which a flat fit can't follow near the edges, so spread the points out.
 GATE_ENDS = {
     0: ((1.4144, -0.4572), (0.5856, -0.4572)),
     1: ((0.2708, 1.8247), (1.685, 0.4105)),
@@ -97,7 +87,7 @@ CALIB_POINTS = [
     ("floor under tag {}".format(tag), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
     for tag, (a, b) in sorted(GATE_ENDS.items())
 ] + [
-    # other measured floor points, two towards each end of the track
+    # other measured floor points, two near each end
     ("marked point (0.443, +0.640)", 0.44325, 0.6401),
     ("marked point (0.443, +1.085)", 0.44325, 1.0846),
     ("marked point (0.443, -0.678)", 0.44325, -0.6782),
@@ -109,7 +99,7 @@ MIN_CALIB_POINTS = 4
 # With at least this many points the lens distortion is fitted too
 MIN_LENS_POINTS = 6
 
-DEBUG_POSE_PORT = 6005      # DEBUG_POSE_PORT in laptop_fusion.py
+DEBUG_POSE_PORT = 6005      # DEBUG_POSE_PORT in fusion_config.py
 
 SIGMA = 2.0                 # ellipse and heading lines at this many standard deviations
 ALPHA = 0.35                # how opaque the filled ellipse is (0 = invisible, 1 = solid)
@@ -118,9 +108,8 @@ MIN_DOT_PX = 6              # the filled area is never smaller than this, so a v
 HEADING_LEN_M = 0.12        # length of the heading line, in metres on the floor
 TRAIL_S = 5.0               # how much of the recent path is drawn
 STALE_S = 1.0               # an estimate older than this is drawn grey
-# How late the overhead camera's picture is, in seconds: the estimate is drawn as
-# it was this long ago, so it lines up with the robot in the picture (see the top
-# of the file). ~0.15 s matched one run; adjust with [ and ]
+# How late the overhead picture is (s): the estimate is drawn as it was this long
+# ago so it lines up. Adjust with [ and ]
 OVERHEAD_DELAY_S = 0.15
 HISTORY_S = 3.0             # how much past estimate is kept for the delay
 NIS_WINDOW_S = 5.0          # the NIS table covers this many seconds
@@ -136,9 +125,7 @@ NIS_HIGH_COLOR = (80, 80, 255)    # red: above (filter overconfident)
 NIS_LOW_COLOR = (0, 220, 255)     # yellow: below (filter too cautious)
 
 
-# ============================================================
 # Estimate receiver
-# ============================================================
 class PoseReceiver(threading.Thread):
     """Keeps the latest message from laptop_fusion, and the recent path."""
 
@@ -202,9 +189,7 @@ class PoseReceiver(threading.Thread):
                     for k, q in self.nis.items()}
 
 
-# ============================================================
 # NIS statistics
-# ============================================================
 def chi2_quantile(p, k):
     """Approximate chi-square quantile (Wilson-Hilferty), k degrees of freedom.
     Within ~1% of the exact value for the sizes used here."""
@@ -227,9 +212,7 @@ def nis_stats(dof, values):
     return avg, low, high, above
 
 
-# ============================================================
 # Map frame <-> image
-# ============================================================
 class FloorCamera:
     """The overhead camera as a real camera: its position and angle over the
     floor, its focal length and its lens distortion (one radial term, k1). The
@@ -276,9 +259,8 @@ def fit_floor_model(world, pixels, image_size):
     if len(world) < MIN_LENS_POINTS:
         return H, h_err, "flat fit (add points for lens distortion)"
 
-    # Camera fit: focal length (square pixels, optical centre in the middle of
-    # the picture), position, angle, and one radial distortion term. 8 numbers,
-    # so 6+ points (12+ values) pin it down, with some left over as a check
+    # Camera fit: focal length (centred optical axis), position, angle and one radial
+    # distortion term: 8 numbers, so 6+ points (12+ values) pin it down
     w, h = image_size
     K = np.array([[0.6 * w, 0, w / 2], [0, 0.6 * w, h / 2], [0, 0, 1]], np.float64)
     obj = [np.hstack([world, np.zeros((len(world), 1))]).astype(np.float32)]
@@ -317,9 +299,7 @@ def ipt(p):
     return int(round(p[0])), int(round(p[1]))
 
 
-# ============================================================
 # Drawing
-# ============================================================
 def draw_text_lines(img, lines, origin=(10, 24)):
     x, y = origin
     for line in lines:
@@ -335,7 +315,6 @@ def draw_estimate(frame, H, msg, age, trail, show_trail):
     x, y, th = msg["x"], msg["y"], msg["theta"]
     cov = np.asarray(msg["cov"], np.float64)
 
-    # recent path
     if show_trail and len(trail) >= 2:
         pts = to_px(H, trail).round().astype(np.int32)
         cv2.polylines(frame, [pts], False, color, 1, cv2.LINE_AA)
@@ -419,9 +398,7 @@ def draw_nis_table(img, nis):
             cv2.putText(img, text, (x0 + cols[c], y), font, scale, cell_color, 1, cv2.LINE_AA)
 
 
-# ============================================================
 # Calibration
-# ============================================================
 def calibrate(cap, path, window):
     """Has the user click CALIB_POINTS in the live image, then fits and saves
     the floor homography. Returns it, or None if cancelled."""
@@ -530,9 +507,6 @@ def load_calibration(path, frame_size):
     return np.array(data["H"], np.float64)
 
 
-# ============================================================
-# Main
-# ============================================================
 def open_camera(source):
     cap = cv2.VideoCapture(int(source) if source.isdigit() else source)
     cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
@@ -576,9 +550,8 @@ def main():
     record_path = args.record
     show_trail = True
     delay = max(0.0, args.delay)
-    # When recent frames arrived. The recording's frame rate is measured from
-    # these: cameras (on macOS especially) often report a wrong rate, and the
-    # video would then play too fast or too slow
+    # Recent frame arrival times, to measure the recording's frame rate (cameras often
+    # report a wrong one)
     frame_times = deque(maxlen=60)
     # --record: start once the frame rate has been measured
     record_pending = record_path

@@ -8,11 +8,9 @@ extends Node
 @export var race_start_sfx: AudioStream = preload("res://Assets/Sound/SFX/Kart/ui_confirm.wav")
 # "race_sfx" group (the RACE! button on kart select):
 @export var race_press_sfx: AudioStream = preload("res://Assets/Sound/SFX/Kart/race_start_press.wav")
-# Loading screen, once all three devices are connected or simulated
 @export var devices_ready_sfx: AudioStream = preload("res://Assets/Sound/SFX/Kart/devices_ready.wav")
 @export var match_finish_sfx: AudioStream = preload("res://Assets/Sound/SFX/GameComplete.mp3")
 
-# In-race sounds
 @export var countdown_beep_sfx: AudioStream = preload("res://Assets/Sound/SFX/Kart/countdown_beep.wav")
 @export var countdown_go_sfx: AudioStream = preload("res://Assets/Sound/SFX/Kart/countdown_go.wav")
 @export var lap_complete_sfx: AudioStream = preload("res://Assets/Sound/SFX/Kart/lap_complete.wav")
@@ -26,7 +24,6 @@ extends Node
 @export var item_inverted_sfx: AudioStream = preload("res://Assets/Sound/SFX/Kart/item_inverted.wav")
 @export var error_sfx: AudioStream = preload("res://Assets/Sound/SFX/Kart/ui_error.wav")
 
-# Background Music 
 @export var menu_music: AudioStream = preload("res://Assets/Sound/BackgroundMusic/KARTS.mp3")
 @export var select_music: AudioStream = preload("res://Assets/Sound/BackgroundMusic/Choose_Your_Racer.mp3")
 
@@ -234,9 +231,6 @@ func play_race_music() -> void:
 	_last_race_music = choices.pick_random()
 	_play_music(_last_race_music, 0.0)
 
-func play_results_music() -> void:
-	_play_music(results_music)
-
 func pause_race_music() -> void:
 	var race = _music_players[_active]
 	if _music_tweens[_active]:
@@ -269,8 +263,7 @@ func _stop_pause_music() -> void:
 		_pause_tween = _tween_volume(_pause_player, SILENT_DB, PAUSE_FADE_S)
 		_pause_tween.tween_callback(_pause_player.stop)
 
-# Makes the next song change crossfade over this many seconds instead of
-# CROSSFADE_S, e.g. the loading screen easing into the title music
+# Makes the next song change crossfade over this long instead of CROSSFADE_S
 func slow_next_crossfade(seconds: float) -> void:
 	_next_crossfade_s = seconds
 
@@ -291,11 +284,9 @@ func _play_music(stream: AudioStream, fade_in_s := CROSSFADE_S) -> void:
 	if current.stream_paused:
 		current.stream_paused = false
 		current.stop()
-	# If this track is already playing, do NOT restart it from second 0!
 	if current.stream == stream and current.playing:
 		_fade(_active, 0.0, crossfade_s, false)
 		return
-	# fade the current song out on its player while the new one fades in on the other
 	_fade(_active, SILENT_DB, crossfade_s, true)
 	_active = 1 - _active
 	var next = _music_players[_active]

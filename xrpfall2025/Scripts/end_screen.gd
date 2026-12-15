@@ -49,12 +49,10 @@ func set_place(place: int):
 func _on_home_button_pressed() -> void:
 	switch_screens()
 	SceneTransition.change_scene("res://Scenes/GameplayScenes/title_screen.tscn")
-	pass 
 
 func _on_restart_button_pressed() -> void:
 	switch_screens() 
 	SceneTransition.change_scene("res://Scenes/GameplayScenes/main.tscn")
-	pass 
 
 func format_time(time_sec: float) -> String:
 	var minutes = int(time_sec) / 60

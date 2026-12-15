@@ -6,9 +6,8 @@
 [sub_resource type="BoxShape3D" id="BoxShape3D_gnafk"]
 size = Vector3(4.28625, 4.63, 8.5725)
 
-[node name="EnemyAI" type="Node" node_paths=PackedStringArray("raycast3d", "csgBox3D", "charbody3d", "carMesh")]
+[node name="EnemyAI" type="Node" node_paths=PackedStringArray("csgBox3D", "charbody3d", "carMesh")]
 script = ExtResource("1_gnafk")
-raycast3d = NodePath("Node3D/CharacterBody3D/CollisionShape3D/EnemyKart/RayCast3D")
 csgBox3D = NodePath("Node3D/CharacterBody3D/CSGBox3D")
 charbody3d = NodePath("Node3D/CharacterBody3D")
 carMesh = NodePath("Node3D/CharacterBody3D/CollisionShape3D/EnemyKart/HoverSpeeder/Hull")
@@ -29,10 +28,3 @@ shape = SubResource("BoxShape3D_gnafk")
 
 [node name="EnemyKart" parent="Node3D/CharacterBody3D/CollisionShape3D" instance=ExtResource("2_gnafk")]
 transform = Transform3D(-1.6875, 0, -1.47526e-07, 0, 1.6875, 0, 1.47526e-07, 0, -1.6875, 0, -1.18147, -0.285)
-
-[node name="RayCast3D" type="RayCast3D" parent="Node3D/CharacterBody3D/CollisionShape3D/EnemyKart"]
-transform = Transform3D(7.93112, -3.45361e-07, 6.04304e-08, 0, -0.345622, -7.90094, 6.93361e-07, 3.95047, -0.691243, -1.51551e-07, 0.55229, 1.73354)
-target_position = Vector3(0, 8, 0)
-collision_mask = 3
-collide_with_areas = true
-collide_with_bodies = false

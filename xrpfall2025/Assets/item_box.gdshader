@@ -1,9 +1,5 @@
-// The item box, styled after the original mystery box: a rainbow gradient from
-// pink and purple on top through blue to teal and green at the bottom, a soft
-// blocky pattern, light edges and a white "?" with a blue outline on every face.
-// All one material, so the box is a single draw call.
-// BoxMesh lays its six faces out in a 3x2 grid of UVs, so each face's own
-// 0..1 coordinates are fract(UV * (3, 2))
+// BoxMesh lays its faces out in a 3x2 UV grid, so a face's 0..1 coordinates are
+// fract(UV * (3, 2))
 shader_type spatial;
 
 uniform vec4 color_top : source_color = vec4(0.93, 0.45, 0.85, 1.0);
@@ -19,7 +15,6 @@ uniform sampler2D question : source_color, filter_linear_mipmap, repeat_disable;
 uniform float question_size = 0.62;
 // Frame width, as a fraction of a face
 uniform float edge_width = 0.07;
-// Squares per face side in the blocky pattern, and how strong it is
 uniform float blocks = 4.0;
 uniform float block_strength = 0.12;
 // How much it glows on its own, so it stays bright in shadow
@@ -47,7 +42,6 @@ void fragment() {
 	if (is_top > 0.5) f = 1.0 - f;
 	vec3 color = rainbow(height);
 
-	// soft checker of lighter and darker squares
 	vec2 cell = floor(f * blocks);
 	float checker = mod(cell.x + cell.y, 2.0) * 2.0 - 1.0;
 	color *= 1.0 + checker * block_strength;
@@ -56,8 +50,8 @@ void fragment() {
 	float edge = 1.0 - smoothstep(edge_width - 0.03, edge_width, to_edge);
 	color = mix(color, edge_color.rgb, edge);
 
-	// the glyph fills 170 of the texture's 256 pixels top to bottom; its fill is
-	// white and its outline dark, which is recoloured to outline_color
+	// the glyph fills 170 of the texture's 256 pixels; its dark outline is recoloured
+	// to outline_color
 	vec2 q_uv = (f - 0.5) * (170.0 / 256.0) / question_size + 0.5;
 	vec4 q = texture(question, q_uv);
 	float fill = smoothstep(0.35, 0.75, dot(q.rgb, vec3(0.333)));

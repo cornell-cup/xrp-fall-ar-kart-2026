@@ -32,7 +32,7 @@ import socket
 import sys
 import time
 
-TWIN_TAP_PORT = 6006       # TWIN_TAP_PORT in laptop_fusion.py
+TWIN_TAP_PORT = 6006       # TWIN_TAP_PORT in fusion_config.py
 
 
 def main():

@@ -44,7 +44,7 @@ import cv2
 import pose_overlay as po
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TWIN_TAP_PORT = 6006       # TWIN_TAP_PORT in laptop_fusion.py
+TWIN_TAP_PORT = 6006       # TWIN_TAP_PORT in fusion_config.py
 
 
 class TapLogger(threading.Thread):

@@ -1,7 +1,5 @@
-// Light stripes round the outer edge of a tyre's sides, so you can see the wheel rolling. Used as a
-// material overlay on the kart's front wheels: it draws over the wheel's own
-// materials and is see-through everywhere except the stripes.
-// The wheel's axle runs along its local Z, so the stripes go round in X/Y
+// Light stripes on the tyre's sides so the wheel visibly rolls. A material overlay on
+// the front wheels, see-through except the stripes. The axle is local Z
 shader_type spatial;
 render_mode blend_mix, cull_back, depth_draw_never;
 

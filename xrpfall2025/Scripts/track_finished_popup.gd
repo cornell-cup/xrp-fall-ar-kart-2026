@@ -24,9 +24,7 @@ func _ready() -> void:
 	visible = false
 	save_button.pressed.connect(_on_save)
 	restart_button.pressed.connect(_close.bind(restart_pressed.emit))
-	# Enter in the name box saves too
 	name_field.text_submitted.connect(func(_text): _on_save())
-	# no saving without a name
 	name_field.text_changed.connect(func(_text): _update_save())
 
 
@@ -49,7 +47,6 @@ func show_track(road: PackedVector2Array, half_width: float, tags: Array, lap_m:
 	_update_save()
 
 
-# default_name: what the name box starts with
 func open(default_name: String) -> void:
 	name_field.text = default_name
 	_update_save()
@@ -65,7 +62,6 @@ func open(default_name: String) -> void:
 	intro.tween_property(card, "modulate:a", 1.0, 0.2)
 	intro.tween_property(card, "scale", Vector2.ONE, CARD_IN_S) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	# ready to type over the suggested name
 	name_field.grab_focus()
 	name_field.select_all()
 

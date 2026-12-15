@@ -66,14 +66,12 @@ except ImportError:
 
 DENSE_LIMIT = 3000      # most unknowns solved densely without scipy
 
-# The kart's camera is mounted upside down (CAM_UPSIDE_DOWN in NetworkReceiver.gd),
-# so each tag's pose in the camera frame is turned 180 deg about the way the
-# camera looks before it's used; without this, left and right are swapped.
-# np.eye(4) for a camera the right way up
+# The camera is mounted upside down (CAM_UPSIDE_DOWN in NetworkReceiver.gd), so tag
+# poses are turned 180° about its view axis. np.eye(4) for an upright camera
 CAMERA_TURN = np.diag([-1.0, -1.0, 1.0, 1.0])
 
 
-# ================================================================ maths
+# Maths
 def wrap(a):
     return (a + math.pi) % (2 * math.pi) - math.pi
 
@@ -118,7 +116,7 @@ def se2_rel(a, b):
     return np.array([c * dx + s * dy, -s * dx + c * dy, wrap(b[2] - a[2])])
 
 
-# ================================================================ recordings
+# Recordings
 class Run:
     def __init__(self, folder):
         self.folder = folder
@@ -180,7 +178,7 @@ def interp_pose(T, P, t):
     return np.array([np.interp(t, T, P[:, 0]), np.interp(t, T, P[:, 1]), np.interp(t, T, P[:, 2])])
 
 
-# ================================================================ the graph
+# The graph
 class Graph:
     def __init__(self, args):
         self.args = args
@@ -193,7 +191,7 @@ class Graph:
         self.tag_priors = {}     # id -> (R, t, sig_t, sig_r)
         self.runs = []           # per run: dict with odometry and keyframe info
 
-    # ---------------------------------------------------------- building
+    # Building
     def add_run(self, run, run_index):
         a = self.args
         T, P = run.odometry()
@@ -309,7 +307,7 @@ class Graph:
                 n += 2
         self.n = n
 
-    # ---------------------------------------------------------- residuals
+    # Residuals
     def sighting_residual(self, p, R, t, s):
         Tg = robot_T(p, self.ahead)
         Rr, tr = Tg[:3, :3], Tg[:3, 3]
@@ -321,7 +319,7 @@ class Graph:
         """Where a sighting puts its tag, from robot pose p."""
         return (robot_T(p, self.ahead) @ tag_map.make_T(s["Rz"], s["tz"]))
 
-    # ---------------------------------------------------------- solving
+    # Solving
     def linearize(self, want_system=True):
         a = self.args
         rows, cols, vals = [], [], []
@@ -525,7 +523,7 @@ class Graph:
             out[t] = X[c0:c0 + 6, 6 * k:6 * k + 6]
         return out
 
-    # ---------------------------------------------------------- results
+    # Results
     def corrected_paths(self):
         """Each run's full odometry path, corrected to follow the optimised poses:
         the correction at each keyframe, blended between them."""
@@ -559,7 +557,7 @@ class Graph:
                 for t, v in pts.items()}
 
 
-# ================================================================ the picture
+# The picture
 def draw_map(g, paths, odo_paths, covs, compare=None, size=1000):
     import cv2
     pts = [p for p in paths] + [p for p in odo_paths]
@@ -577,7 +575,6 @@ def draw_map(g, paths, odo_paths, covs, compare=None, size=1000):
     def px(x, y):
         return (int(round(margin_l + (x - lo[0]) * scale)), int(round(margin_t + plot - (y - lo[1]) * scale)))
 
-    # grid
     step = [s for s in (0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 5.0) if span / s <= 12][0]
     font = cv2.FONT_HERSHEY_SIMPLEX
     for k in range(int(math.floor(lo[0] / step)), int(math.ceil((lo[0] + span) / step)) + 1):
@@ -601,7 +598,6 @@ def draw_map(g, paths, odo_paths, covs, compare=None, size=1000):
         cv2.polylines(img, [np.array([px(*q) for q in p[::3]], np.int32)], False, (190, 190, 190), 1, cv2.LINE_AA)
     for k, p in enumerate(paths):
         cv2.polylines(img, [np.array([px(*q) for q in p[::3]], np.int32)], False, run_cols[k % len(run_cols)], 2, cv2.LINE_AA)
-    # start
     s0 = g.poses[0]
     cv2.circle(img, px(s0[0], s0[1]), 6, (0, 0, 0), 2, cv2.LINE_AA)
     cv2.arrowedLine(img, px(s0[0], s0[1]), px(s0[0] + 0.15 * math.cos(s0[2]), s0[1] + 0.15 * math.sin(s0[2])),
@@ -632,7 +628,6 @@ def draw_map(g, paths, odo_paths, covs, compare=None, size=1000):
         Tm = tag_map.make_T(g.tags[tid]["R"], g.tags[tid]["t"])
         draw_tag(Tm, "tag {} (z {:.2f})".format(tid, Tm[2, 3]), (0, 0, 200), covs.get(tid))
 
-    # legend
     y = 22
     cv2.putText(img, "SLAM tag map", (margin_l, y), font, 0.6, (0, 0, 0), 2, cv2.LINE_AA)
     items = [((190, 190, 190), "path, odometry only"), (run_cols[0], "path, optimised" + (" (colour = run)" if len(paths) > 1 else "")),
@@ -647,7 +642,7 @@ def draw_map(g, paths, odo_paths, covs, compare=None, size=1000):
     return img
 
 
-# ================================================================ main
+# Main
 def arg_parser():
     ap = argparse.ArgumentParser(description="Build the AprilTag map from mapping drives (global factor graph)")
     ap.add_argument("runs", nargs="+", help="run folders from slam_record.py")
@@ -716,7 +711,6 @@ def main():
     covs = g.tag_covariances()
     paths = g.corrected_paths()
 
-    # per-tag statistics
     res_t, res_r, outl, count = {}, {}, {}, {}
     for s, w in zip(g.sightings, g.weights):
         tg = g.tags[s["tag"]]
@@ -726,7 +720,6 @@ def main():
         outl[s["tag"]] = outl.get(s["tag"], 0) + (w < 1.0)
         count[s["tag"]] = count.get(s["tag"], 0) + 1
 
-    # the map
     os.makedirs(args.out, exist_ok=True)
     out_tags = {}
     for tid in g.tag_ids:
@@ -739,7 +732,6 @@ def main():
     tag_map.save(map_path, out_tags, source="slam_build_map.py, {} ({})".format(
         ", ".join(os.path.basename(os.path.normpath(r)) for r in args.runs), time.strftime("%Y-%m-%d %H:%M")))
 
-    # report
     lines = ["SLAM tag map from {}".format(", ".join(args.runs)), ""]
     for run in g.runs:
         k_last = run["base"] + run["n"] - 1
@@ -785,7 +777,6 @@ def main():
     with open(os.path.join(args.out, "slam_report.txt"), "w") as f:
         f.write(report + "\n")
 
-    # picture
     try:
         import cv2
         img = draw_map(g, paths, odo_paths, covs, compare)

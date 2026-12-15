@@ -59,9 +59,7 @@ var _border_style := StyleBoxFlat.new()
 func _ready() -> void:
 	$Icon.texture = icon
 	$NameLabel.text = device_name
-	# spin around the ring's centre
 	status_icon.pivot_offset = status_icon.size / 2.0
-	# grow from the middle of the card face (the image's bottom edge is its shadow)
 	pivot_offset = Vector2(size.x / 2.0, thick_border.size.y / 2.0)
 	_border_style.draw_center = false
 	_border_style.set_border_width_all(THICK_BORDER)
@@ -92,8 +90,6 @@ func set_state(new_state: State, play_sound := true) -> void:
 			_play_connected(play_sound)
 
 
-# The card pops out and back, the check pops in, with the button press sound
-# (for both a real connection and a simulated one)
 func _play_connected(play_sound: bool) -> void:
 	if play_sound:
 		SoundManager.play_click()

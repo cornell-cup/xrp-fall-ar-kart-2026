@@ -1,8 +1,7 @@
-[gd_scene load_steps=14 format=3 uid="uid://bd4sj4dkmbaqg"]
+[gd_scene load_steps=13 format=3 uid="uid://bd4sj4dkmbaqg"]
 
 [ext_resource type="PackedScene" uid="uid://sdm8yxrkofoh" path="res://Scenes/Prefabs/item_manager.tscn" id="1_evp6a"]
 [ext_resource type="PackedScene" uid="uid://dnkv3f1fu5fc8" path="res://Scenes/Prefabs/scene_manager.tscn" id="1_hx62u"]
-[ext_resource type="PackedScene" uid="uid://bhdc8up14ky8k" path="res://Scenes/Prefabs/track.tscn" id="2_hx62u"]
 [ext_resource type="PackedScene" uid="uid://drsnmi4pkc6t5" path="res://Scenes/Prefabs/hud.tscn" id="2_pw4we"]
 [ext_resource type="PackedScene" uid="uid://cq8d54wgym507" path="res://Scenes/Prefabs/CarManager.tscn" id="2_t5l7q"]
 [ext_resource type="PackedScene" uid="uid://dqemkqrkjrxoy" path="res://Scenes/Prefabs/checkpoint_manager.tscn" id="5_hbpqu"]
@@ -52,9 +51,8 @@ size = Vector2(400, 400)
 
 [node name="Node" type="Node"]
 
-[node name="SceneManager" parent="." node_paths=PackedStringArray("carManager", "track", "track_loader", "itemManager", "finishline", "checkpointManager") instance=ExtResource("1_hx62u")]
+[node name="SceneManager" parent="." node_paths=PackedStringArray("carManager", "track_loader", "itemManager", "finishline", "checkpointManager") instance=ExtResource("1_hx62u")]
 carManager = NodePath("../CarManager")
-track = NodePath("../Track")
 track_loader = NodePath("../TrackLoader")
 itemManager = NodePath("../ItemManager")
 finishline = NodePath("../Finishline")
@@ -64,18 +62,9 @@ checkpointManager = NodePath("../Checkpoint Manager")
 
 [node name="ItemManager" parent="." instance=ExtResource("1_evp6a")]
 
-[node name="Track" parent="." instance=ExtResource("2_hx62u")]
-
 [node name="TrackLoader" type="Node" parent="."]
 script = ExtResource("5_v66ti")
-filePath = "res://test_save5.tscn"
 scale = 50.0
-
-[node name="FileDialog" type="FileDialog" parent="TrackLoader"]
-title = "Open a File"
-ok_button_text = "Open"
-file_mode = 0
-filters = PackedStringArray("*.tscn;text/tscn")
 
 [node name="Checkpoint Manager" parent="." instance=ExtResource("5_hbpqu")]
 

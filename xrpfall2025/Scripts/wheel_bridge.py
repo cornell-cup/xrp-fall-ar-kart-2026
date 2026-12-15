@@ -50,12 +50,12 @@ RETRY_S = 1.0
 
 DUMP = "--dump" in sys.argv
 
-# Everything this prints also goes here (next to fusion.log), since the game starts
-# it without showing its output. Every STATUS_EVERY_S it notes how many readings
-# the wheel sent and the latest values, so "connected but nothing moves" shows up
+# Output also goes here (next to fusion.log), as the game hides it. Every
+# STATUS_EVERY_S it logs the wheel's reading count and latest values
 LOG_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "wheel_bridge.log")
-# Earlier runs are kept (until it's LOG_MAX_BYTES), so restarting the game after a
-# problem doesn't erase what happened
+if len(sys.argv) == 3 and sys.argv[1] == "--log":
+    LOG_PATH = sys.argv[2]
+# Earlier runs are kept until the log reaches LOG_MAX_BYTES
 STATUS_EVERY_S = 5.0
 LOG_MAX_BYTES = 1000000
 try:
@@ -64,7 +64,7 @@ try:
 except OSError:
     _log_file = None
 
-# ---------------- Thrustmaster TMX (libusb) ----------------
+# Thrustmaster TMX (libusb)
 
 # USB IDs of the TMX (Thrustmaster vendor 0x044f)
 TMX_IDS = [(0x044F, 0xB67E)]
@@ -92,12 +92,11 @@ TMX_BUTTONS = {
     "horn": 0x10000,  # G29 only (above the TMX's 16 bits)
 }
 
-# ---------------- Logitech G29 (hidapi) ----------------
+# Logitech G29 (hidapi)
 
 LOGITECH_VID = 0x046D
-# The G29 with its switch on PC (PS3 on older wheels): Logitech's own protocol.
-# Other Logitech devices named like a G29 are tried too, in case a revision uses
-# another ID in that mode. On PS4 it sends a PlayStation-style report this doesn't read
+# The G29 with its switch on PC (PS3 on older wheels); other Logitech devices named
+# G29 are tried too. PS4 mode isn't supported
 G29_PIDS = [0xC24F]
 G29_NAMES = ["G29", "Driving Force"]
 G29_PS4_PIDS = [0xC260]
@@ -114,8 +113,7 @@ G29_PS4_PIDS = [0xC260]
 #   [8]    clutch pedal, 255 (up) .. 0 (floored): a second brake (the kart has no gears)
 G29_REPORT_LEN = 12
 
-# G29 buttons -> the TMX bits the game knows (the right paddle uses items, as on the TMX).
-# The G29 has no horn, so the PS button in the middle of the wheel is used as one
+# G29 buttons -> the TMX bits the game knows. The PS button is the horn
 G29_TO_TMX = [
     (0, 0x10, "A"), (0, 0x40, "B"), (0, 0x20, "X"), (0, 0x80, "Y"),
     (1, 0x01, "right_paddle"), (1, 0x02, "left_paddle"),
@@ -124,16 +122,13 @@ G29_TO_TMX = [
 ]
 G29_HAT = {0: "up", 2: "right", 4: "down", 6: "left"}
 
-# Logitech's classic force feedback commands (as the Linux driver sends them):
-# switch off the default spring, then turn on auto-centring at a medium strength
+# Force feedback (as the Linux driver sends): default spring off, then medium auto-centring
 G29_AUTOCENTER_OFF = bytes([0xF5, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
 G29_AUTOCENTER_SET = bytes([0xFE, 0x0D, 0x03, 0x03, 0x60, 0x00, 0x00])
 G29_AUTOCENTER_ON = bytes([0x14, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
 
-# Sometimes the G29 connects but never sends a reading until it's unplugged and
-# plugged back in. An untouched wheel is silent too, so it's first just opened again
-# every G29_REOPEN_S until it sends something; after G29_RESET_S, once, its USB
-# connection is reset, which is like replugging it (it may turn to find its centre)
+# A G29 sometimes sends nothing until replugged. While silent it's reopened every
+# G29_REOPEN_S; after G29_RESET_S its USB connection is reset once (like replugging)
 G29_REOPEN_S = 3.0
 G29_RESET_S = 8.0
 
@@ -182,7 +177,7 @@ def dump(name, data):
     print("[{}] {}".format(name, " ".join("{:02x}".format(b) for b in data)), flush=True)
 
 
-# ---------------- TMX ----------------
+# TMX
 
 def find_tmx(backend):
     for vid, pid in TMX_IDS:
@@ -215,9 +210,7 @@ def run_tmx(backend, sock):
     usb.util.claim_interface(dev, 0)
     dev.write(EP_OUT, GIP_POWER_ON, timeout=500)
     log("Thrustmaster TMX connected")
-    # An already-started wheel only reports when something changes, so start
-    # from centred with the pedals up; the first touch sends the real values
-    # (every report carries all of them)
+    # A wheel only reports on change, so start centred with pedals up until the first report
     state = (0.0, 0.0, 0.0, 0)
     last_sent = 0.0
     status = Status("TMX")
@@ -250,11 +243,11 @@ def run_tmx(backend, sock):
     return True
 
 
-# ---------------- G29 ----------------
+# G29
 
 _warned_ps4 = False
-# When the G29 was first opened without having sent anything since (None: it has),
-# and whether its USB connection has been reset for that
+# When the G29 was opened and has been silent since (None: it has sent), and
+# whether its USB connection was reset for it
 _g29_silent_since = None
 _g29_was_reset = False
 
@@ -282,8 +275,7 @@ def parse_g29(data):
         return None
     raw_steer = data[4] | (data[5] << 8)
     steer = max(-1.0, min(1.0, (raw_steer - 32768) / 32767.0))
-    # the pedals count down as they're pressed. The clutch brakes too (the kart has
-    # no gears), so the brake sent is whichever of the two is pressed harder
+    # pedals count down when pressed; the clutch also brakes (the harder of the two)
     gas = (255 - data[6]) / 255.0
     brake = max(255 - data[7], 255 - data[8]) / 255.0
     buttons = 0

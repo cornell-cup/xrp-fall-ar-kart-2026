@@ -23,7 +23,6 @@ func _ready():
 	var cars := $CarOptions.get_children()
 	for i in cars.size():
 		cars[i].pressed.connect(_on_car_pressed.bind(i))
-	# the card for the colour chosen last time
 	var saved := _saved_car()
 	if saved >= 0 and saved < cars.size():
 		cars[saved].button_pressed = true
@@ -38,7 +37,6 @@ func _ready():
 	track_picker.canceled.connect(_on_custom_track_canceled)
 	track_picker.track_deleted.connect(_on_custom_track_deleted)
 
-# Back to the title (B on the wheel, or Esc). The track picker uses it first when it's open
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and not track_picker.visible:
 		get_viewport().set_input_as_handled()
@@ -94,7 +92,6 @@ func _show_custom_track(path: String) -> void:
 	custom_info.text = path.get_file().get_basename()
 
 
-# Saves the chosen kart colour for Player.cs (car_color is the body, as before)
 func save_customization(index: int) -> void:
 	var colors: Dictionary = KART_COLORS[index]
 	var save_data = {

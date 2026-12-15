@@ -80,3 +80,4 @@ use_item={
 [rendering]
 
 environment/defaults/default_clear_color=Color(0.301961, 0.301961, 0.301961, 0)
+textures/vram_compression/import_etc2_astc=true

@@ -44,7 +44,6 @@ func _play_intro() -> void:
 	intro.tween_property(card, "scale", Vector2.ONE, CARD_IN_S) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
-	# the icon, title, rows and button pop in one after another
 	var delay := FIRST_PART_DELAY_S
 	for part in _parts():
 		# rows grow out from their left edge, everything else from its centre
@@ -60,12 +59,10 @@ func _play_intro() -> void:
 	_wiggle_icon()
 
 
-# The order the parts appear in
 func _parts() -> Array:
 	return [icon, title] + rows + [button_row]
 
 
-# A quick turn left and right, like a steering wheel
 func _wiggle_icon() -> void:
 	icon.pivot_offset = icon.size / 2.0
 	var wiggle := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -77,7 +74,6 @@ func _wiggle_icon() -> void:
 
 func _on_start_pressed() -> void:
 	start_button.disabled = true
-	# the card shrinks away before the countdown starts
 	var outro := create_tween().set_parallel()
 	outro.tween_property(card, "scale", Vector2.ONE * 0.9, 0.2) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)

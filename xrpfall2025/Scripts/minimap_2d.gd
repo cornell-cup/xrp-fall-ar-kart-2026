@@ -107,7 +107,6 @@ func _try_read_track() -> void:
 	_fit()
 
 
-
 func _fit() -> void:
 	if free_area > 0.0:
 		var free_rect := _map_rect().grow(-padding)
@@ -151,7 +150,6 @@ func set_start_circle(world_pos: Vector3, radius: float, grow: float = 1.0) -> v
 	queue_redraw()
 
 
-# Track Builder: draws the path driven so far as a road (world X/Z points)
 func set_trail(points: PackedVector2Array, half_width: float) -> void:
 	_trail = points
 	_trail_half_width = half_width
@@ -181,8 +179,8 @@ func _draw() -> void:
 		return
 	else:
 		var road_w := maxf(_half_width * 2.0 * _scale, min_road_width)
-		_draw_round_line(_track_map, LIGHT_GREY, road_w + 6.0)   # white-grey outline
-		_draw_round_line(_track_map, ROAD, road_w)               # road
+		_draw_round_line(_track_map, LIGHT_GREY, road_w + 6.0)
+		_draw_round_line(_track_map, ROAD, road_w)
 		_draw_start_line(road_w)
 
 
@@ -217,28 +215,6 @@ func _draw_round_line(points: PackedVector2Array, color: Color, width: float) ->
 		draw_circle(points[i], width * 0.5, color)
 
 
-func _draw_dashes(points: PackedVector2Array, width: float, dash: float) -> void:
-	var gap := dash
-	var phase := 0.0
-	var color := Color(WHITE, 0.8)
-	for i in points.size() - 1:
-		var a := points[i]
-		var b := points[i + 1]
-		var seg := a.distance_to(b)
-		if seg < 0.001:
-			continue
-		var d := 0.0
-		while d < seg:
-			var limit := dash if phase < dash else dash + gap
-			var step := minf(seg - d, limit - phase)
-			if phase < dash:
-				draw_line(a.lerp(b, d / seg), a.lerp(b, (d + step) / seg), color, width, true)
-			d += step
-			phase += step
-			if phase >= dash + gap:
-				phase -= dash + gap
-
-
 func _draw_start_line(road_w: float) -> void:
 	var p0 := _track_map[0]
 	var tangent := (_track_map[1] - p0).normalized()
@@ -256,7 +232,6 @@ func _draw_start_line(road_w: float) -> void:
 			draw_colored_polygon(quad, WHITE if (col + row) % 2 == 0 else NAVY)
 
 
-# Free play mode
 func _draw_free_area() -> void:
 	var half := free_area / 2.0
 	var top_left := _to_map(Vector3(-half, 0, -half))
@@ -301,7 +276,6 @@ func _draw_flag_circle(c: Vector2, r: float, band: float) -> void:
 				# slivers at the edge too thin to fill (they fail to triangulate)
 				if _polygon_area(piece) > 0.5:
 					draw_colored_polygon(piece, color)
-	# the band
 	# an even count, so the pattern meets itself all the way round
 	var count := maxi(8, int(round(TAU * r / square / 2.0)) * 2)
 	for i in count:
@@ -328,7 +302,6 @@ func _draw_rival(pos: Vector2) -> void:
 
 
 func _draw_player(pos: Vector2, heading: Vector2) -> void:
-	# slow pulse for player
 	var t := fmod(Time.get_ticks_msec() / 1000.0, 1.4) / 1.4
 	_markers.draw_arc(pos, 13.0 + 9.0 * t, 0.0, TAU, 40, Color(XRP_RED, 0.55 * (1.0 - t)), 3.0, true)
 	_markers.draw_circle(pos + Vector2(0, 2), 13.0, Color(DARKEST, 0.6))

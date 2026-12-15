@@ -44,8 +44,7 @@ class ackermann_simple_ekf:
     that correction's normalized innovation squared, for checking the tuning.
     """
 
-    # predict() integrates in steps no longer than this, and catches up at most
-    # MAX_PREDICT_S at once (e.g. after a pause in the packets)
+    # predict() integrates in steps of at most this, catching up at most MAX_PREDICT_S
     PREDICT_STEP_S = 0.02
     MAX_PREDICT_S = 1.0
     # gamma - 90° is cut off short of ±90°, where tan() would blow up
@@ -98,7 +97,6 @@ class ackermann_simple_ekf:
         speed_scaled_noise: scale the position and heading process noise by
             |v| / top speed (see above). False = per second whatever the speed
         """
-        # System characteristics
         self._wheel_radius = wheel_radius
         self._distance_between_wheels = distance_between_wheels
         self._length_of_car = L
@@ -136,7 +134,6 @@ class ackermann_simple_ekf:
                                        steer_ratio_left=steer_ratio_left, steer_ratio_right=steer_ratio_right,
                                        diff_gain=diff_gain)
 
-        # Correction
         self._I = np.identity(4)
         self._Qi = np.array([[sensor_uncertainty]])
         self._q_speed = encoder_speed_uncertainty
@@ -147,7 +144,7 @@ class ackermann_simple_ekf:
         self._last_nis = None
         self._last_nis_dof = 0
 
-    # -------- Helpers --------
+    # Helpers
     @staticmethod
     def wrap_pi(a):
         return (a + math.pi) % (2.0 * math.pi) - math.pi
@@ -213,7 +210,7 @@ class ackermann_simple_ekf:
         self._P = (self._P + self._P.T) / 2   # keep it symmetric against rounding
         return self._pose()
 
-    # -------- Prediction --------
+    # Prediction
     def predict(self, now=None):
         """Runs the motion model forward from the last predict() to now
         (time.monotonic() seconds if not given)."""
@@ -244,7 +241,7 @@ class ackermann_simple_ekf:
             self._P = G @ self._P @ G.T + Rk * dt
         return self._pose()
 
-    # -------- Corrections --------
+    # Corrections
     def encoder_correction(self, delta_left, delta_right, dt):
         """delta_left / delta_right: how far each rear wheel turned (revolutions)
         over the last dt seconds."""
@@ -298,7 +295,7 @@ class ackermann_simple_ekf:
         z = np.array([[xc], [yc], [tc]])
         return self._nis(z, self._state[0:3].copy(), self._Hc, self._Qc * noise_scale, angle_rows=(2,))
 
-    # -------- Direct adjustments --------
+    # Direct adjustments
     def shift(self, dx, dy):
         self._state[0, 0] += dx
         self._state[1, 0] += dy

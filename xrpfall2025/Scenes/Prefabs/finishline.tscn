@@ -4,10 +4,9 @@
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_3acci"]
 
-[node name="Finishline" type="Node" node_paths=PackedStringArray("area3D", "collisionShape3D")]
+[node name="Finishline" type="Node" node_paths=PackedStringArray("area3D")]
 script = ExtResource("1_lpy48")
 area3D = NodePath("Area3D")
-collisionShape3D = NodePath("Area3D/CollisionShape3D")
 
 [node name="Area3D" type="Area3D" parent="."]
 

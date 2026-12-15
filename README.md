@@ -46,13 +46,15 @@ output says "No ar-kart Python found"), set `FUSION_PYTHON` near the top of
 
 ## Building fusion for an exported game
 
+For a self-contained release, see [macOS export](#macos-export) or [Windows x64 export](#windows-x64-export).
+
 Only needed for an exported game (or a machine without the conda environment); the editor runs the
 Python script directly.
 
 macOS / Linux:
 ```bash
 cd xrpfall2025/Scripts
-pyinstaller --onedir --clean --noconfirm --collect-all pupil_apriltags --name laptop_fusion laptop_fusion.py
+pyinstaller --clean --noconfirm laptop_fusion.spec
 cd ..
 rm -rf fusion
 mv Scripts/dist/laptop_fusion fusion
@@ -62,20 +64,59 @@ touch fusion/.gdignore
 Windows (PowerShell):
 ```powershell
 cd xrpfall2025\Scripts
-pyinstaller --onedir --clean --noconfirm --collect-all pupil_apriltags --name laptop_fusion laptop_fusion.py
+pyinstaller --clean --noconfirm laptop_fusion.spec
 cd ..
 Remove-Item -Recurse -Force fusion -ErrorAction SilentlyContinue
 Move-Item Scripts\dist\laptop_fusion fusion
 New-Item fusion\.gdignore -ItemType File
 ```
 
-Rebuild it whenever `laptop_fusion.py` or `fusion_core.py` changes. The game and fusion have to
+The spec bundles `Scripts/tag_map.json` for Circuit and Moonside. Rebuild after changing the map or fusion code. The game and fusion have to
 agree on the video format, so an old build shows no camera picture.
 
 `fusion/.gdignore` stops the Godot editor from trying to import the hundreds of library files
 inside the folder. The first launch after a rebuild can take ~30 s on macOS while it checks the
 new files; after that it starts in about a second. An exported game uses `fusion/` first and falls
 back to the Python script if it's missing; the editor does it the other way round.
+
+## macOS export
+
+Open [`xrpfall2025/export/xrpFall2025.app`](xrpfall2025/export/xrpFall2025.app) or extract
+`xrpfall2025/export/xrpFall2025-macOS.zip`. The same app supports the steering wheel, XRP,
+camera and **Play Offline**. Join the AR-Kart network for the XRP and camera.
+
+To rebuild, install the matching **Godot 4.4.1 .NET export templates**. In **Project → Export → macOS**,
+export a release to the preset path `.godot/xrpFall2025.app` inside the Godot project.
+Then run these commands from the repository root.
+
+```bash
+conda activate ar-kart
+./package_macos.sh
+```
+
+The script packages the helpers and default tag map, verifies the signature and ZIP, then replaces
+the app and archive in `export/`. It removes the intermediate Godot build after packaging.
+The Python environment must match the Mac’s architecture. Build on Apple Silicon for Apple Silicon
+or on Intel for Intel. Logs are in `~/Library/Application Support/Godot/app_userdata/AR Kart Racing/`.
+
+## Windows x64 export
+
+Run [`xrpfall2025/export/windows/xrpFall2025.exe`](xrpfall2025/export/windows/xrpFall2025.exe)
+or extract the entire `xrpFall2025-Windows-x64.zip` and run `windows/xrpFall2025.exe`.
+Keep the folder together. The same game supports the XRP, camera, steering wheel and **Play Offline**.
+The bundled Python runtime runs the helpers without a system Python installation.
+
+To rebuild, install the matching **Godot 4.4.1 .NET export templates**. In **Project → Export → Windows Desktop**,
+export a release to the preset path `.godot/xrpFall2025.exe` inside the Godot project.
+Close the game, then run `python package_windows.py` from the repository root with Python 3 and pip.
+The script downloads the Windows x64 Python runtime and dependencies, verifies the ZIP, and publishes
+the same build to `xrpfall2025/export/windows/` and `xrpfall2025/export/xrpFall2025-Windows-x64.zip`.
+It removes the intermediate Godot files after packaging. Logs are in
+`%APPDATA%\Godot\app_userdata\AR Kart Racing\`.
+
+The Logitech G29 uses HID in PC or PS3 mode. The Thrustmaster TMX uses libusb and
+requires the USB interface to be accessible to the bridge. A Windows driver that holds
+the device exclusively can prevent detection.
 
 ## The kart
 
@@ -87,7 +128,7 @@ back to the Python script if it's missing; the editor does it the other way roun
 - **Laptop:** on the same Wi-Fi network as the XRP and the Pi.
 - **Camera calibration** (after changing the camera or its resolution): run
   `python Scripts/calibrate_camera.py` with the ChArUco board, then copy the numbers it prints into
-  `Camera_params` in `Scripts/laptop_fusion.py` and the `CAM_*` values in `Scripts/NetworkReceiver.gd`.
+  `Camera_params` in `Scripts/fusion_config.py` and the `CAM_*` values in `Scripts/ar_camera.gd`.
 
 # Playing
 
@@ -125,11 +166,13 @@ back to the Python script if it's missing; the editor does it the other way roun
 
 | Setting | Where | What it does |
 | :--- | :--- | :--- |
-| `CAMERA_LATENCY_S` (0.17) | `Scripts/laptop_fusion.py` | How old a camera frame is when it arrives. If the AR objects move before the video in turns, raise it by 0.02; after the video, lower it. |
-| `TAG_SMOOTH_S` (0.5) | `Scripts/laptop_fusion.py` | How gradually the tags' corrections are eased in. |
-| `TAG_HEADING_GAIN` (0.03) / `TAG_PARKED_GAIN` (0.25) | `Scripts/laptop_fusion.py` | How hard each tag reading turns the kart while driving / while parked at the start. |
-| `VIDEO_HOLD_S` (0.04) | `Scripts/laptop_fusion.py` | Holds each frame briefly so the video runs evenly. 0 for the least delay. |
-| `AR_VIDEO_DELAY_S` (0.15) | `Scripts/NetworkReceiver.gd` | Only used for frames that come without the kart's position (no XRP). |
+| `CAMERA_LATENCY_S` (0.17) | `Scripts/fusion_config.py` | How old a camera frame is when it arrives. If the AR objects move before the video in turns, raise it by 0.02; after the video, lower it. |
+| `TAG_SMOOTH_S` (0.5) | `Scripts/fusion_config.py` | How gradually the tags' corrections are eased in. |
+| `TAG_HEADING_GAIN` (0.03) / `TAG_PARKED_GAIN` (0.25) | `Scripts/fusion_config.py` | How hard each tag reading turns the kart while driving / while parked at the start. |
+| `TAG_PARKED_MAX_HEADING_DEG` (15) | `Scripts/fusion_config.py` | While parked at the start, tag headings further off than this are ignored. A close tag can read a steady wrong heading from the start line. |
+| `TAG_RECOVER_MIN_TAGS` (2) | `Scripts/fusion_config.py` | A tag whose heading is steadily over 25° off is ignored as mis-mapped, unless this many different tags agree on the offset. Then the heading is corrected (after a bad start or a bump). 0 = off. |
+| `VIDEO_HOLD_S` (0.020) | `Scripts/fusion_config.py` | Starts playback with a 20 ms buffer. It adapts to frame timing between `VIDEO_MIN_HOLD_S` (10 ms) and `VIDEO_MAX_HOLD_S` (40 ms). |
+| `AR_VIDEO_DELAY_S` (0.15) | `Scripts/ar_camera.gd` | Only used for frames that come without the kart's position (no XRP). |
 | `SPEEDSCALE` (0.8) | `Scripts/Characters/EnemyAi.cs` | Enemy kart speed (1 = full speed). |
 | `RISE_S` (0.5) | `Scenes/GameplayScenes/track_loader.gd` | How long a track's neon buildings take to rise out of the ground. |
 
@@ -140,6 +183,10 @@ back to the Python script if it's missing; the editor does it the other way roun
   was. A few cm is normal; a tag that's always far off has probably moved since the track was built.
 - **`[Timing]` lines** show how late the XRP's packets and the camera's frames arrived. Frequent
   delays over 100 ms mean the Wi-Fi is struggling.
+- **`[Video]` lines** in `fusion.log` show incoming FPS, gaps between decoded frames, the buffer target,
+  actual queue wait, skipped frames and time spent packing and sending video. A 210 ms gap counts
+  in all three gap totals. Compare these with Godot's maximum frame gap and image update time to
+  see where a pause started. These measurements exclude camera capture and physical display delay.
 - **Wheel connected but not working:** wait about 10 seconds (the bridge reconnects to it by
   itself), then unplug it and plug it back in.
 

@@ -36,3 +36,7 @@ xrpfall2025/wheel_bridge.log
 
 # personal editor settings (paths differ on every machine)
 .vscode/
+
+# Local tests and offline camera measurements
+/tests/
+/camera-reports/
