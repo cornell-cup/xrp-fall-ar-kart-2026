@@ -14,6 +14,7 @@ const HEADING_GREEN := Color("#3DDC84")
 
 const CONNECTING_HEADING := "CONNECTING DEVICES..."
 const CONNECTING_SUBTITLE := "Make sure the robot is on and the gamepad is paired"
+const WINDOWS_SUBTITLE := ". If Windows asks about network access, click Allow"
 
 @export var timeout_duration: float = 30.0
 
@@ -33,7 +34,9 @@ var all_ready: bool = false
 @onready var quit_button: TextureButton = $QuitButton
 
 func _ready() -> void:
-	get_window().mode = Window.MODE_FULLSCREEN
+	# on Windows, fullscreen waits until loading is done: it would hide the firewall's
+	# prompt, and the XRP can't be heard until that's allowed
+	get_window().mode = Window.MODE_MAXIMIZED if _on_windows() else Window.MODE_FULLSCREEN
 	SoundManager.play_loading_music()
 	retry_button.pressed.connect(_on_retry_pressed)
 	play_offline_button.pressed.connect(_on_play_offline_pressed)
@@ -67,8 +70,12 @@ func _xrp_connected() -> bool:
 	return NetworkReceiver.xrp_connected and now - NetworkReceiver.pose_last_received < XRP_TIMEOUT_S
 
 
+func _on_windows() -> bool:
+	return OS.get_name() == "Windows"
+
+
 func _show_connecting() -> void:
-	_set_heading(CONNECTING_HEADING, HEADING_WHITE, CONNECTING_SUBTITLE)
+	_set_heading(CONNECTING_HEADING, HEADING_WHITE, CONNECTING_SUBTITLE + (WINDOWS_SUBTITLE if _on_windows() else ""))
 	retry_button.visible = false
 	play_offline_button.visible = true
 	continue_button.visible = false
@@ -130,6 +137,7 @@ func _check_all_ready() -> void:
 
 
 func _on_continue_pressed() -> void:
+	get_window().mode = Window.MODE_FULLSCREEN
 	SoundManager.slow_next_crossfade(MUSIC_CROSSFADE_S)
 	SceneTransition.change_scene(TITLE_SCENE)
 

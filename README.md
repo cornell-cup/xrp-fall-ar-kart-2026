@@ -103,8 +103,9 @@ or on Intel for Intel. Logs are in `~/Library/Application Support/Godot/app_user
 
 Run [`xrpfall2025/export/windows/xrpFall2025.exe`](xrpfall2025/export/windows/xrpFall2025.exe)
 or extract the entire `xrpFall2025-Windows-x64.zip` and run `windows/xrpFall2025.exe`.
-Keep the folder together. The same game supports the XRP, camera, steering wheel and **Play Offline**.
+Keep the folder together. On the first launch from a folder, click **Allow** when Windows asks about network access (for the game and Python), or the XRP can't connect. The same game supports the XRP, camera, steering wheel and **Play Offline**.
 The bundled Python runtime runs the helpers without a system Python installation.
+Tracks in `xrpfall2025/demo_tracks/` (Demo Track) are bundled too, and appear under **Load from Track Builder** after the first launch.
 
 To rebuild, install the matching **Godot 4.4.1 .NET export templates**. In **Project → Export → Windows Desktop**,
 export a release to the preset path `.godot/xrpFall2025.exe` inside the Godot project.

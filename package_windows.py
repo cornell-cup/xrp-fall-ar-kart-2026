@@ -65,6 +65,8 @@ def build(source):
             shutil.copy2(source / name, app)
         shutil.copytree(source / data, app / data)
         package(app)
+        # level_data.gd adds these to the player's tracks on the first launch
+        shutil.copytree(PROJECT / "demo_tracks", app / "tracks", ignore=shutil.ignore_patterns(".*"))
         archive = Path(shutil.make_archive(str(stage / "release"), "zip", stage, "windows"))
         with zipfile.ZipFile(archive) as zip_file:
             bad = zip_file.testzip()
