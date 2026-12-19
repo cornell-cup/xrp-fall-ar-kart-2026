@@ -252,7 +252,6 @@ class CameraPipeline:
             if self.running: time.sleep(2)
 
 
-# Detection thread
     def detector_thread(self):
 
         last_processed_id = -1

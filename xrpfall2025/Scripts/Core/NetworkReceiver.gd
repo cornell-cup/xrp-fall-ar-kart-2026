@@ -63,7 +63,6 @@ var _frame_pose: PackedFloat32Array = PackedFloat32Array()
 
 var udp_json_cmd: PacketPeerUDP = PacketPeerUDP.new()
 
-# AR tags UDP
 var udp_ar_tags: PacketPeerUDP = PacketPeerUDP.new()
 # Fusion process
 var fusion_pid: int = -1
@@ -98,7 +97,6 @@ var xrp_y: float = 0.0
 var xrp_angle: float = 0.0
 var xrp_connected: bool = false
 
-# AR mode
 var ar_enabled: bool = false
 # Debug
 var debug_timer: float = 0.0
@@ -710,8 +708,6 @@ func _in_gameplay() -> bool:
 	var player = scene.get_node_or_null("CarManager/Player")
 	return player != null and player.HasRaceStarted and not player.FinishedRace
 
-
-# Fused pose receiver
 
 func _process_pose() -> void:
 	while udp_pose_in.get_available_packet_count() > 0:

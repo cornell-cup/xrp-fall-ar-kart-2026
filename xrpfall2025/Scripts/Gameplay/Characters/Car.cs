@@ -272,7 +272,6 @@ public partial class Car : Node
 	}
 
 	/// <summary>Places the car at its spawn and sets its track</summary>
-	/// <param name="startingPosition">Spawn position</param>
 	/// <param name="track">The track's path (null in free play)</param>
 	/// <param name="totalCheckpoints">Number of checkpoints on the track</param>
 	/// <param name="facingDirection">Direction to face, along the track</param>

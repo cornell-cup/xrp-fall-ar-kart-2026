@@ -284,7 +284,6 @@ class FusionCore:
             out.append((t, hx - ux + d * math.cos(th), hy - uy + d * math.sin(th), th))
         return out
 
-    # One packet
     def process(self, text, ip, now, tag_pose):
         """text: the packet as received (decoded); ip: who sent it; now: when it
         arrived (time.time()); tag_pose: the newest tag pose published by the

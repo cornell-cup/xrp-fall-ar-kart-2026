@@ -66,7 +66,6 @@ except OSError:
 
 # Thrustmaster TMX (libusb)
 
-# USB IDs of the TMX (Thrustmaster vendor 0x044f)
 TMX_IDS = [(0x044F, 0xB67E)]
 
 EP_OUT = 0x01

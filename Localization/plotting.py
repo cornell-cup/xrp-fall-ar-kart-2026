@@ -1,14 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
-# from mpl_toolkits.mplot3d import Axes3D
-# import math
-# import random
 import csv
-# import pandas as pd
-# import pywinctl as pwc
-# import mss
-# import time
-# import pickle
 
 april_tag_locations = [[1, -0.4572]]
 
@@ -16,10 +8,7 @@ april_tag_locations = [[1, -0.4572]]
 #         return (a + np.pi) % (2.0 * np.pi) - np.pi
 
 def get_theta(x1, y1, x2, y2):
-    # print(f"x1, y1: {x1}, {y1}")
-    # print(f"x2, y1: {x2}, {y2}")
     yaw = np.degrees(np.arctan2(y2-y1,x2-x1))
-    # print(f"yaw: {yaw}")
     return yaw
 
 def make_3D_plot(csv_files, n, title="Obstacle Avoidance", file_name="graph100.png"):
@@ -75,7 +64,6 @@ def make_3D_plot(csv_files, n, title="Obstacle Avoidance", file_name="graph100.p
                 else:
                     line = line + 1
 
-    # Create a figure and a 3D axes object
     fig = plt.figure()
     ax = fig.add_subplot(111, projection='3d')
 
@@ -83,15 +71,12 @@ def make_3D_plot(csv_files, n, title="Obstacle Avoidance", file_name="graph100.p
     ax.scatter3D(ball_x, ball_y, time, c=time, cmap='Blues', marker='o', label='Ball')
     ax.scatter3D(april_tag_x, april_tag_y, time, c=time)
 
-    # Set labels for the axes
     ax.set_xlabel('x-axis')
     ax.set_ylabel('y-axis')
     ax.set_zlabel('t-axis')
 
-    # Set a title for the plot
     ax.set_title(title)
 
-    # Display the plot
     plt.legend()
     # plt.savefig("3Dpath.png")
     plt.show()

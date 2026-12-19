@@ -144,9 +144,9 @@ public partial class Item : Node
 			area3d.GetParent().AddChild(piece);
 			piece.GlobalPosition = area3d.GlobalPosition + new Vector3(0, HOVERHEIGHT, 0);
 
-			float fwd = (float)(rng.NextDouble() * 12 + 2);            // 2-14 forward
-			float sideAmt = (float)(rng.NextDouble() * 2 - 1) * 4;    // ±4 sideways
-			float peakY = (float)(rng.NextDouble() * 2.5 + 1);        // 1-3.5 up
+			float fwd = (float)(rng.NextDouble() * 12 + 2);
+			float sideAmt = (float)(rng.NextDouble() * 2 - 1) * 4;
+			float peakY = (float)(rng.NextDouble() * 2.5 + 1);
 
 			Vector3 scatter = forward * fwd + side * sideAmt;
 
@@ -164,26 +164,21 @@ public partial class Item : Node
 
 			var tween = piece.CreateTween();
 
-			// 1: pop up and forward
 			tween.SetParallel(true);
 			tween.TweenProperty(piece, "global_position", peakPos, 0.3f)
 				.SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back);
 			tween.TweenProperty(piece, "rotation", spinAxis * spinAmount, 0.3f);
 			tween.SetParallel(false);
 
-			// 2: fall to the floor
 			tween.TweenProperty(piece, "global_position", floorPos, 0.4f)
 				.SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
 
-			// 3: small bounce
 			tween.TweenProperty(piece, "global_position", bouncePos, 0.2f)
 				.SetEase(Tween.EaseType.Out);
 
-			// 4: settle
 			tween.TweenProperty(piece, "global_position", restPos, 0.2f)
 				.SetEase(Tween.EaseType.In);
 
-			// 5: shrink away
 			tween.TweenProperty(piece, "scale", Vector3.Zero, 0.3f)
 				.SetEase(Tween.EaseType.In);
 			tween.TweenCallback(Callable.From(() => piece.QueueFree()));

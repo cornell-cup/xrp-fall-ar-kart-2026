@@ -88,7 +88,6 @@ func _process(delta: float) -> void:
 	if player_node:
 		var current_speed = abs(player_node.Speed)
 		
-		# Telemetry
 		$TelemetryWindow/State.text = " State: " + str(state_name(player_node.Current))
 		$TelemetryWindow/Position.text = " Position: (%.2f, %.2f)" % [player_node.CurrentPosition.x, player_node.CurrentPosition.z]
 		$TelemetryWindow/Speed.text = " Speed: %.2f" % current_speed
@@ -96,7 +95,6 @@ func _process(delta: float) -> void:
 		place_suffix.text = get_place_suffix(player_node.Place).trim_prefix(str(player_node.Place))
 		lap_number.text = str(player_node.Lap)
 		
-		# Item bar
 		var current_state_name = state_name(player_node.Current) 
 		if current_state_name != last_item_type:
 			update_item_icon(current_state_name)
@@ -121,7 +119,6 @@ func _process(delta: float) -> void:
 		else:
 			effect_timer_label.visible = false
 		
-		# Stopwatch
 		if stopwatch_running and not get_tree().paused:
 			race_time += delta
 			stopwatch_label.text = format_time(race_time)
@@ -341,6 +338,6 @@ func update_stored_item_icon(item_type: String) -> void:
 		
 func bounce_icon():
 	var tween = create_tween()
-	tween.set_loops() # loops forever
+	tween.set_loops()
 	tween.tween_property(stored_item_icon, "position:y", stored_item_icon.position.y - 3, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tween.tween_property(stored_item_icon, "position:y", stored_item_icon.position.y + 3, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)

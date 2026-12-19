@@ -133,7 +133,6 @@ while True:
 
     new_camera_matrix, roi = cv2.getOptimalNewCameraMatrix(camera_matrix, distortion_matrix, (w, h), 1, (w, h))
 
-    # Undistort using the new matrix
     undistorted = cv2.undistort(frame, camera_matrix, distortion_matrix, None, new_camera_matrix)
 
     # Optional: Crop the image based on the Region of Interest (ROI)
@@ -143,27 +142,22 @@ while True:
     # undistorted = cv2.undistort(frame, camera_matrix, distortion_matrix)
 
 
-    # Blur image
     blurred = cv2.GaussianBlur(frame, (11, 11), 0)
 
     # # Blur image
     # blurred = cv2.GaussianBlur(undistorted, (11, 11), 0)
 
-    # Convert to HSV
     hsv = cv2.cvtColor(blurred, cv2.COLOR_BGR2HSV)
 
-    # Isolate ball color
     mask = cv2.inRange(
         hsv,
         lower_color,
         upper_color
     )
 
-    # Remove noise
     mask = cv2.erode(mask, None, iterations=2)
     mask = cv2.dilate(mask, None, iterations=2)
 
-    # Find contours
     contours, _ = cv2.findContours(
         mask.copy(),
         cv2.RETR_EXTERNAL,
@@ -179,7 +173,6 @@ while True:
 
         M = cv2.moments(largest_contour)
 
-        # print("Radius: " + str(radius))
 
 
         if radius > 10 and M["m00"] != 0:
@@ -193,7 +186,6 @@ while True:
 
             pixel_diameter = radius * 2
 
-            # print("Pixel diameter: " + str(pixel_diameter))
 
 
             # --------------------------------
@@ -230,7 +222,6 @@ while True:
                 [Z_c]
             ])
 
-            # print(camera_coords)
 
             # --------------------------------
             # CONVERT TO GLOBAL COORDINATES
@@ -241,16 +232,9 @@ while True:
                 + T_camera_to_world
             )
 
-            # print(
-            #     f"Camera Ball Position: "
-            #     f"X={X_c:.1f} mm, "
-            #     f"Y={Y_c:.1f} mm, "
-            #     f"Z={Z_c:.1f} mm"
-            # )
 
             # global_coords = (camera_coords)
 
-            # print("Camera Z: " + str(global_coords[2, 0]))
 
             X_global = global_coords[0, 0]
             Y_global = global_coords[1, 0]
@@ -274,17 +258,7 @@ while True:
             Y_global_in = Y_smooth / 25.4
             Z_global_in = Z_global / 25.4
 
-            # print(
-            #     f"Global Ball Position: "
-            #     f"X={X_global_in:.1f} in, "
-            #     f"Y={Y_global_in:.1f} in, "
-            #     f"Z={Z_global_in:.1f} in"
-            # )
 
-            # print(
-            #     f"Camera Z={Z_global_in:.1f} in, "
-            #     f"Pixel Diameter={pixel_diameter:.1f} pixels"
-            # )
 
             # --------------------------------
             # DRAW DETECTION
@@ -311,7 +285,6 @@ while True:
                 -1
             )
 
-            # Show global coordinates on image
             text = (
                 f"X:{X_global:.0f} "
                 f"Y:{Y_global:.0f} "

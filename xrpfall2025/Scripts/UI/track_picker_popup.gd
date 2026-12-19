@@ -3,7 +3,6 @@ extends Control
 # The race setup's list of Track Builder tracks: click one to race on it
 signal track_chosen(path: String)
 signal canceled
-# A track's file was deleted from the list
 signal track_deleted(path: String)
 
 const TRACKS_DIR := "user://tracks"

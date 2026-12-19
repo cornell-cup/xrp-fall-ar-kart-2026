@@ -60,7 +60,6 @@ public partial class CarManager : Node
 	}
 
 	/// <summary>A grid slot's position: slot 0 on the start line, then rows of two behind it</summary>
-	/// <param name="slot">Which grid slot, starting at 0</param>
 	/// <param name="startingPosition">Center of the start line</param>
 	/// <param name="forward">Direction the track runs out of the start line</param>
 	private static Vector3 GetGridPosition(int slot, Vector3 startingPosition, Vector3 forward)

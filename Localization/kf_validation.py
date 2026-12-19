@@ -538,10 +538,8 @@ def sensor_ekf_thread(csv_writer):
     last_print = time.time()
 
     while running:
-        # print("Running")
         try:
             data, addr = sensor_sock.recvfrom(256)
-            # print(f"[DEBUG] Received {data!r} from {addr}", flush=True)
         except socket.timeout:
             continue
 
@@ -555,7 +553,6 @@ def sensor_ekf_thread(csv_writer):
             continue
         try:
             enc_l = float(parts[1]); enc_r = float(parts[2]); heading = float(parts[3])
-            # print("Received sensor data, enc_l: " + str(enc_l) + ", enc_r: " + str(enc_r) + ", heading: " + str(heading))
         except ValueError:
             continue
 
@@ -577,8 +574,6 @@ def sensor_ekf_thread(csv_writer):
             continue
 
         with ekf_lock:
-            # print("enc_l: " + str(enc_l))
-            # print("enc_r: " + str(enc_r))
             x, y, theta = ekf.predict(enc_l, enc_r)
 
             # msg = "TAG_YAW,{:.6f}".format(theta)
@@ -588,18 +583,12 @@ def sensor_ekf_thread(csv_writer):
             #     yaw_sock.sendto(msg.encode("utf-8"),(XRP_IP, YAW_CORRECTION_PORT))
             # except OSError as e:
             #     print("[YAW] UDP send error:", e)
-            # print("x_pred: " + str(x_pred))
-            # print("y_pred: " + str(y_pred))
-            # print("th_pred: " + str(th_pred))
             # z_theta = heading - theta_zero
             # x, y, theta = ekf.correct(z_theta)
 
             # z_theta = heading - theta_zero
             x, y, theta = ekf.correct(heading)
 
-            # print("IMU raw: " + str(np.degrees(heading)))
-            # print("EKF corrected: " + str(np.degrees(theta)))
-            # print("\n")
 
             # if y >= 0:
             #     POSITIVE_Y = 1
@@ -717,7 +706,6 @@ def main():
 
             new_camera_matrix, roi = cv2.getOptimalNewCameraMatrix(camera_matrix, distortion_matrix, (w, h), 1, (w, h))
             
-            # Undistort using the new matrix
             undistorted = cv2.undistort(frame1, camera_matrix, distortion_matrix, None, new_camera_matrix)
         
             # Optional: Crop the image based on the Region of Interest (ROI)
@@ -727,27 +715,22 @@ def main():
             # undistorted = cv2.undistort(frame, camera_matrix, distortion_matrix)
         
         
-            # Blur image
             blurred = cv2.GaussianBlur(frame1, (11, 11), 0)
         
             # # Blur image
             # blurred = cv2.GaussianBlur(undistorted, (11, 11), 0)
         
-            # Convert to HSV
             hsv = cv2.cvtColor(blurred, cv2.COLOR_BGR2HSV)
         
-            # Isolate ball color
             mask = cv2.inRange(
                 hsv,
                 lower_color,
                 upper_color
             )
         
-            # Remove noise
             mask = cv2.erode(mask, None, iterations=2)
             mask = cv2.dilate(mask, None, iterations=2)
         
-            # Find contours
             contours, _ = cv2.findContours(
                 mask.copy(),
                 cv2.RETR_EXTERNAL,
@@ -763,7 +746,6 @@ def main():
         
                 M = cv2.moments(largest_contour)
         
-                # print("Radius: " + str(radius))
         
         
                 if radius > 10 and M["m00"] != 0:
@@ -777,7 +759,6 @@ def main():
         
                     pixel_diameter = radius * 2
         
-                    # print("Pixel diameter: " + str(pixel_diameter))
         
         
                     # --------------------------------

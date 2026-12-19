@@ -328,7 +328,6 @@ def ar_tags_thread():
         time.sleep(interval)
 
 
-# Sensor loop + EKF (own thread)
 def sensor_ekf_thread():
     """Receives the XRP's packets and runs each through the fusion
     (fusion_core.FusionCore: which XRP to follow, the EKF's predict and
@@ -478,7 +477,6 @@ def godot_video_server_thread():
                 send_ms.append((time.monotonic() - converted) * 1000)
 
 
-# Gamepad relay
 def gamepad_relay_thread():
     relay_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     relay_sock.bind(("127.0.0.1", cfg.GAMEPAD_RELAY_PORT))

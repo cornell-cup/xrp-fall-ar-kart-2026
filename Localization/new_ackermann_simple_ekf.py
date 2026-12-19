@@ -1,9 +1,7 @@
 
 
-# import time, math, network, socket, json
 import time, math, socket, json
 import numpy as np
-# from XRPLib.defaults import *
 
 class ackermann_simple_ekf:
     def __init__(self, wheel_radius, distance_between_wheels, initial_position_uncertainty, initial_heading_uncertainty, sensor_uncertainty, initial_left_encoder_value, initial_right_encoder_value, initial_x, initial_y, initial_theta):
