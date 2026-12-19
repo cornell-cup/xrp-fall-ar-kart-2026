@@ -40,3 +40,6 @@ xrpfall2025/wheel_bridge.log
 # Local tests and offline camera measurements
 /tests/
 /camera-reports/
+
+# Earlier localization experiments, not used by the game
+/Localization/
