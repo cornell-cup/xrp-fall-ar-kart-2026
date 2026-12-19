@@ -1,6 +1,6 @@
 [gd_scene load_steps=7 format=3 uid="uid://do3gixifb6rtv"]
 
-[ext_resource type="Script" uid="uid://br51gwrotbasa" path="res://Scripts/Item.cs" id="1_8n5ru"]
+[ext_resource type="Script" uid="uid://br51gwrotbasa" path="res://Scripts/Gameplay/Item.cs" id="1_8n5ru"]
 [ext_resource type="Shader" path="res://Assets/item_box.gdshader" id="2_shader"]
 [ext_resource type="Texture2D" path="res://Assets/item_box_question.png" id="3_question"]
 

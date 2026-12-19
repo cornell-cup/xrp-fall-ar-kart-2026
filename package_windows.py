@@ -17,20 +17,20 @@ PACKAGES = [
     "importlib-resources==6.5.2", "hidapi==0.16.0",
 ]
 SCRIPTS = [
-    "laptop_fusion.py", "fusion_config.py", "fusion_core.py", "drive_guard.py",
-    "camera_pipeline.py", "ackermann_simple_ekf.py", "car_model.py",
-    "tag_map.py", "tag_map.json", "track_mapper.py", "slam_build_map.py",
-    "wheel_bridge.py",
+    "laptop_fusion.py", "fusion_config.py", "fusion_core.py", "fusion_drive_guard.py",
+    "fusion_camera_pipeline.py", "fusion_ackermann_simple_ekf.py", "fusion_car_model.py",
+    "fusion_tag_map.py", "tag_map.json", "fusion_track_mapper.py", "fusion_slam_build_map.py",
+    "fusion_wheel_bridge.py",
 ]
 
 
 def package(export):
     runtime = export / "fusion"
-    scripts = export / "Scripts"
+    scripts = export / "Scripts" / "Python"
     runtime.mkdir()
-    scripts.mkdir()
+    scripts.mkdir(parents=True)
     for name in SCRIPTS:
-        shutil.copy2(PROJECT / "Scripts" / name, scripts)
+        shutil.copy2(PROJECT / "Scripts" / "Python" / name, scripts)
     with tempfile.TemporaryDirectory() as temp:
         archive = Path(temp) / "python.zip"
         urllib.request.urlretrieve(PYTHON_URL, archive)
@@ -38,7 +38,7 @@ def package(export):
             raise ValueError("Unexpected Python runtime checksum")
         with zipfile.ZipFile(archive) as source:
             source.extractall(runtime)
-    (runtime / "python313._pth").write_text("python313.zip\n.\n../Scripts\nLib/site-packages\n", encoding="ascii")
+    (runtime / "python313._pth").write_text("python313.zip\n.\n../Scripts/Python\nLib/site-packages\n", encoding="ascii")
     packages = runtime / "Lib" / "site-packages"
     subprocess.run([
         sys.executable, "-m", "pip", "install", "--target", str(packages),

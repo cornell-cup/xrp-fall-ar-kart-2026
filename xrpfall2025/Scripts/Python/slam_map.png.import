@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cjdgg3avfx856"
-path="res://.godot/imported/slam_map.png-d5c41271488a5c2a706bfbb9a5ee212c.ctex"
+path="res://.godot/imported/slam_map.png-3f6a6b881fc4ad43ceba4c1b68cfa56a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Scripts/slam_map.png"
-dest_files=["res://.godot/imported/slam_map.png-d5c41271488a5c2a706bfbb9a5ee212c.ctex"]
+source_file="res://Scripts/Python/slam_map.png"
+dest_files=["res://.godot/imported/slam_map.png-3f6a6b881fc4ad43ceba4c1b68cfa56a.ctex"]
 
 [params]
 

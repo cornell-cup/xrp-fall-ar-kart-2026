@@ -1,7 +1,7 @@
 """
 slam_record.py
 
-Records a mapping drive for slam_build_map.py: everything laptop_fusion.py
+Records a mapping drive for fusion_slam_build_map.py: everything laptop_fusion.py
 sends to TWIN_TAP_PORT (6006), with arrival times on this laptop's clock:
     sensor      every XRP packet (encoders with the inputs, and IMU)
     detections  every tag in view in each camera frame, as the detector saw it
@@ -20,8 +20,8 @@ facing +y, as fusion assumes. So start it with the kart at the start, and don't
 move the kart by hand while recording.
 
 Usage:
-    python Scripts/slam_record.py                    # saves to runs/slam_<date>_<time>
-    python Scripts/slam_record.py --out runs/lap2
+    python Scripts/Python/Tools/slam_record.py                    # saves to runs/slam_<date>_<time>
+    python Scripts/Python/Tools/slam_record.py --out runs/lap2
 """
 
 import argparse
@@ -36,7 +36,7 @@ TWIN_TAP_PORT = 6006       # TWIN_TAP_PORT in fusion_config.py
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Record a mapping drive for slam_build_map.py")
+    ap = argparse.ArgumentParser(description="Record a mapping drive for fusion_slam_build_map.py")
     ap.add_argument("--port", type=int, default=TWIN_TAP_PORT, help="fusion's TWIN_TAP_PORT")
     ap.add_argument("--out", help="run folder (default runs/slam_<date>_<time>)")
     args = ap.parse_args()

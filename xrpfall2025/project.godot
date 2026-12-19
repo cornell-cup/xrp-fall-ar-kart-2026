@@ -18,11 +18,11 @@ config/icon="res://Assets/Images/icon.svg"
 
 [autoload]
 
-NetworkReceiver="*res://Scripts/NetworkReceiver.gd"
-LevelData="*res://Scripts/level_data.gd"
-SoundManager="*res://Scripts/sound_manager.gd"
-SceneTransition="*res://Scripts/scene_transition.gd"
-WheelMenu="*res://Scripts/wheel_menu.gd"
+NetworkReceiver="*res://Scripts/Core/NetworkReceiver.gd"
+LevelData="*res://Scripts/Gameplay/level_data.gd"
+SoundManager="*res://Scripts/Gameplay/sound_manager.gd"
+SceneTransition="*res://Scripts/UI/scene_transition.gd"
+WheelMenu="*res://Scripts/UI/wheel_menu.gd"
 
 [display]
 

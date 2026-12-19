@@ -1,6 +1,6 @@
 [gd_scene load_steps=3 format=3 uid="uid://b0pyubict3ifh"]
 
-[ext_resource type="Script" uid="uid://chk3q7uujpgmb" path="res://Scripts/Finishline.cs" id="1_lpy48"]
+[ext_resource type="Script" uid="uid://chk3q7uujpgmb" path="res://Scripts/Gameplay/Finishline.cs" id="1_lpy48"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_3acci"]
 

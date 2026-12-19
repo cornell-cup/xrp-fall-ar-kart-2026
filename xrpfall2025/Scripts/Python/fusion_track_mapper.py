@@ -1,5 +1,5 @@
 """
-track_mapper.py
+fusion_track_mapper.py
 
 Makes a Track Builder track's AprilTag map, inside laptop_fusion.py. The game
 (track_builder.gd) says when, with commands to laptop_fusion's control_thread:
@@ -8,9 +8,9 @@ Makes a Track Builder track's AprilTag map, inside laptop_fusion.py. The game
     lap_start   the kart drove out of the circle
     lap_end     the kart came back into it: recording stops KEEP_AFTER_LAP_S later
     build_map   the track is finished: work out where the tags are
-                (slam_build_map.py) and write track_map.json in that folder
+                (fusion_slam_build_map.py) and write track_map.json in that folder
 
-track_map.json is a tag map (tag_map.py) with two more entries, in the same
+track_map.json is a tag map (fusion_tag_map.py) with two more entries, in the same
 frame: metres, with the middle of the rear axle at (0, 0) facing +y when the
 recording started, and the drift over the lap corrected:
     "start"     [x, y] of the kart (the point the game is sent) at that moment
@@ -27,8 +27,8 @@ import time
 
 import numpy as np
 
-import slam_build_map
-import tag_map
+import fusion_slam_build_map as slam_build_map
+import fusion_tag_map as tag_map
 
 # Recording goes on this long after the lap ends, so the tags in view at the end
 # are in it (a frame arrives CAMERA_LATENCY_S late). Not longer: the kart may be

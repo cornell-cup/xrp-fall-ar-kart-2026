@@ -1,11 +1,11 @@
 """
-tag_map.py
+fusion_tag_map.py
 
 The AprilTag map: where each tag is on the track, as a JSON file
 (tag_map.json), and the small amount of maths to go between that file and the
 4x4 transforms laptop_fusion.py uses (TAG_WORLD).
 
-Written by Scripts/slam_build_map.py, read by laptop_fusion.py at startup.
+Written by Scripts/Python/fusion_slam_build_map.py, read by laptop_fusion.py at startup.
 
 File format:
 {
@@ -148,7 +148,7 @@ def load_tag_world(path, fallback=None, tag_size=None, log=print):
 
 
 if __name__ == "__main__":
-    # quick look at a map: python Scripts/tag_map.py tag_map.json
+    # quick look at a map: python Scripts/Python/fusion_tag_map.py tag_map.json
     import sys
     world, entries, data = load(sys.argv[1])
     print("{} ({})".format(sys.argv[1], data.get("source", "")))

@@ -33,8 +33,8 @@ Settings (defaults match laptop_fusion.py / xrp_raw_sensors.py):
     --turns 3           full circles per side
 
 Usage:
-    python Scripts/full_lock_test.py
-    python Scripts/full_lock_test.py --turns 2 --throttle 0.3
+    python Scripts/Python/Tools/full_lock_test.py
+    python Scripts/Python/Tools/full_lock_test.py --turns 2 --throttle 0.3
 
 Ctrl+C stops the kart at any time.
 """

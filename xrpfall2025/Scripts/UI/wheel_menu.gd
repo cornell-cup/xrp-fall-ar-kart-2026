@@ -18,7 +18,7 @@ const STEER_REPEAT_S: float = 0.45
 const PEDAL_PRESS: float = 0.6
 const PEDAL_RELEASE: float = 0.2
 
-# The wheel's buttons (wheel_bridge.py sends the TMX's bits for both wheels)
+# The wheel's buttons (fusion_wheel_bridge.py sends the TMX's bits for both wheels)
 const BUTTON_A: int = 0x0010
 const BUTTON_B: int = 0x0020
 const BUTTON_MENU: int = 0x0004

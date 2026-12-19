@@ -1,5 +1,5 @@
 """
-wheel_bridge.py
+fusion_wheel_bridge.py
 
 Lets the game use a steering wheel on macOS: a Thrustmaster TMX or a Logitech G29.
 
@@ -25,9 +25,9 @@ replugging the wheel is handled: it keeps looking for one.
 
 Started by NetworkReceiver.gd with the same Python as fusion (needs
 `pip install pyusb libusb-package hidapi`). To test on its own:
-    python Scripts/wheel_bridge.py
+    python Scripts/Python/fusion_wheel_bridge.py
 To see a wheel's raw reports (for checking its byte layout):
-    python Scripts/wheel_bridge.py --dump
+    python Scripts/Python/fusion_wheel_bridge.py --dump
 """
 
 import os
@@ -52,7 +52,7 @@ DUMP = "--dump" in sys.argv
 
 # Output also goes here (next to fusion.log), as the game hides it. Every
 # STATUS_EVERY_S it logs the wheel's reading count and latest values
-LOG_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "wheel_bridge.log")
+LOG_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "wheel_bridge.log")
 if len(sys.argv) == 3 and sys.argv[1] == "--log":
     LOG_PATH = sys.argv[2]
 # Earlier runs are kept until the log reaches LOG_MAX_BYTES

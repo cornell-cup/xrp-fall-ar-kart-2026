@@ -9,6 +9,7 @@ This repository contains the code for AR Kart Racing: the interactive racing gam
 - Lalo Esparza
 - Hyelharra Banu
 - Sandhya Augustine
+- Zachary Labib
 
 ## RIT (Initial Development)
 - Camille Lach
@@ -37,12 +38,12 @@ Python 3.11 to 3.13 all work.
 pip install numpy opencv-python-headless pupil-apriltags pyinstaller pyusb libusb-package hidapi
 python -c "import cv2, numpy, pupil_apriltags, PyInstaller, usb, libusb_package, hid; print('OK')"
 ```
-`pyusb`, `libusb-package` and `hidapi` are for the steering wheels. macOS can't use a Thrustmaster TMX or a Logitech G29 as a game controller, so the game runs `Scripts/wheel_bridge.py` to read them (TMX over USB, G29 through hidapi; put the G29's switch on **PC**, or **PS3** on older wheels). Check a wheel's raw readings with `python Scripts/wheel_bridge.py --dump`.
+`pyusb`, `libusb-package` and `hidapi` are for the steering wheels. macOS can't use a Thrustmaster TMX or a Logitech G29 as a game controller, so the game runs `Scripts/Python/fusion_wheel_bridge.py` to read them (TMX over USB, G29 through hidapi; put the G29's switch on **PC**, or **PS3** on older wheels). Check a wheel's raw readings with `python Scripts/Python/fusion_wheel_bridge.py --dump`.
 
-When you run the game from the Godot editor, it starts `Scripts/laptop_fusion.py` (the camera and
+When you run the game from the Godot editor, it starts `Scripts/Python/laptop_fusion.py` (the camera and
 localization) with the `ar-kart` conda Python automatically. If it can't find that Python (the Godot
 output says "No ar-kart Python found"), set `FUSION_PYTHON` near the top of
-`Scripts/NetworkReceiver.gd` to the output of `conda activate ar-kart && which python`.
+`Scripts/Core/NetworkReceiver.gd` to the output of `conda activate ar-kart && which python`.
 
 ## Building fusion for an exported game
 
@@ -53,25 +54,25 @@ Python script directly.
 
 macOS / Linux:
 ```bash
-cd xrpfall2025/Scripts
+cd xrpfall2025/Scripts/Python
 pyinstaller --clean --noconfirm laptop_fusion.spec
-cd ..
+cd ../..
 rm -rf fusion
-mv Scripts/dist/laptop_fusion fusion
+mv Scripts/Python/dist/laptop_fusion fusion
 touch fusion/.gdignore
 ```
 
 Windows (PowerShell):
 ```powershell
-cd xrpfall2025\Scripts
+cd xrpfall2025\Scripts\Python
 pyinstaller --clean --noconfirm laptop_fusion.spec
-cd ..
+cd ..\..
 Remove-Item -Recurse -Force fusion -ErrorAction SilentlyContinue
-Move-Item Scripts\dist\laptop_fusion fusion
+Move-Item Scripts\Python\dist\laptop_fusion fusion
 New-Item fusion\.gdignore -ItemType File
 ```
 
-The spec bundles `Scripts/tag_map.json` for Circuit and Moonside. Rebuild after changing the map or fusion code. The game and fusion have to
+The spec bundles `Scripts/Python/tag_map.json` for Circuit and Moonside. Rebuild after changing the map or fusion code. The game and fusion have to
 agree on the video format, so an old build shows no camera picture.
 
 `fusion/.gdignore` stops the Godot editor from trying to import the hundreds of library files
@@ -125,11 +126,13 @@ the device exclusively can prevent detection.
   It joins the first Wi-Fi network in `WIFI_NETWORKS` (top of `xrp_raw_sensors.py`) that's in range
   and sends its encoder and IMU readings to the laptop.
 - **Camera (Raspberry Pi):** the Pi streams the Camera Module 3 Wide over RTSP (MediaMTX) at 1280x720.
-  Set its address in `PI_IP` at the top of `Scripts/NetworkReceiver.gd`.
+  Set its address in `PI_IP` at the top of `Scripts/Core/NetworkReceiver.gd`.
+  To set up a Pi, copy `piFiles/pi_setup.sh` to it and run `bash pi_setup.sh` (it asks for the AR-Kart
+  Wi-Fi password; `bash pi_setup.sh check` shows the camera and Wi-Fi status).
 - **Laptop:** on the same Wi-Fi network as the XRP and the Pi.
 - **Camera calibration** (after changing the camera or its resolution): run
-  `python Scripts/calibrate_camera.py` with the ChArUco board, then copy the numbers it prints into
-  `Camera_params` in `Scripts/fusion_config.py` and the `CAM_*` values in `Scripts/ar_camera.gd`.
+  `python Scripts/Python/Tools/calibrate_camera.py` with the ChArUco board, then copy the numbers it prints into
+  `Camera_params` in `Scripts/Python/fusion_config.py` and the `CAM_*` values in `Scripts/Core/ar_camera.gd`.
 
 # Playing
 
@@ -167,14 +170,14 @@ the device exclusively can prevent detection.
 
 | Setting | Where | What it does |
 | :--- | :--- | :--- |
-| `CAMERA_LATENCY_S` (0.17) | `Scripts/fusion_config.py` | How old a camera frame is when it arrives. If the AR objects move before the video in turns, raise it by 0.02; after the video, lower it. |
-| `TAG_SMOOTH_S` (0.5) | `Scripts/fusion_config.py` | How gradually the tags' corrections are eased in. |
-| `TAG_HEADING_GAIN` (0.03) / `TAG_PARKED_GAIN` (0.25) | `Scripts/fusion_config.py` | How hard each tag reading turns the kart while driving / while parked at the start. |
-| `TAG_PARKED_MAX_HEADING_DEG` (15) | `Scripts/fusion_config.py` | While parked at the start, tag headings further off than this are ignored. A close tag can read a steady wrong heading from the start line. |
-| `TAG_RECOVER_MIN_TAGS` (2) | `Scripts/fusion_config.py` | A tag whose heading is steadily over 25° off is ignored as mis-mapped, unless this many different tags agree on the offset. Then the heading is corrected (after a bad start or a bump). 0 = off. |
-| `VIDEO_HOLD_S` (0.020) | `Scripts/fusion_config.py` | Starts playback with a 20 ms buffer. It adapts to frame timing between `VIDEO_MIN_HOLD_S` (10 ms) and `VIDEO_MAX_HOLD_S` (40 ms). |
-| `AR_VIDEO_DELAY_S` (0.15) | `Scripts/ar_camera.gd` | Only used for frames that come without the kart's position (no XRP). |
-| `SPEEDSCALE` (0.8) | `Scripts/Characters/EnemyAi.cs` | Enemy kart speed (1 = full speed). |
+| `CAMERA_LATENCY_S` (0.17) | `Scripts/Python/fusion_config.py` | How old a camera frame is when it arrives. If the AR objects move before the video in turns, raise it by 0.02; after the video, lower it. |
+| `TAG_SMOOTH_S` (0.5) | `Scripts/Python/fusion_config.py` | How gradually the tags' corrections are eased in. |
+| `TAG_HEADING_GAIN` (0.03) / `TAG_PARKED_GAIN` (0.25) | `Scripts/Python/fusion_config.py` | How hard each tag reading turns the kart while driving / while parked at the start. |
+| `TAG_PARKED_MAX_HEADING_DEG` (15) | `Scripts/Python/fusion_config.py` | While parked at the start, tag headings further off than this are ignored. A close tag can read a steady wrong heading from the start line. |
+| `TAG_RECOVER_MIN_TAGS` (2) | `Scripts/Python/fusion_config.py` | A tag whose heading is steadily over 25° off is ignored as mis-mapped, unless this many different tags agree on the offset. Then the heading is corrected (after a bad start or a bump). 0 = off. |
+| `VIDEO_HOLD_S` (0.020) | `Scripts/Python/fusion_config.py` | Starts playback with a 20 ms buffer. It adapts to frame timing between `VIDEO_MIN_HOLD_S` (10 ms) and `VIDEO_MAX_HOLD_S` (40 ms). |
+| `AR_VIDEO_DELAY_S` (0.15) | `Scripts/Core/ar_camera.gd` | Only used for frames that come without the kart's position (no XRP). |
+| `SPEEDSCALE` (0.8) | `Scripts/Gameplay/Characters/EnemyAi.cs` | Enemy kart speed (1 = full speed). |
 | `RISE_S` (0.5) | `Scenes/GameplayScenes/track_loader.gd` | How long a track's neon buildings take to rise out of the ground. |
 
 # When something's wrong

@@ -1,6 +1,6 @@
 [gd_scene load_steps=6 format=3 uid="uid://bhdc8up14ky8k"]
 
-[ext_resource type="Script" uid="uid://dydu1dl18474i" path="res://Scripts/Track.cs" id="1_mutsl"]
+[ext_resource type="Script" uid="uid://dydu1dl18474i" path="res://Scripts/Gameplay/Track.cs" id="1_mutsl"]
 
 [sub_resource type="Curve3D" id="Curve3D_5eegi"]
 
@@ -16,10 +16,10 @@ albedo_color = Color(0.137921, 0.612636, 0.464006, 1)
 
 [node name="Track" type="Node" node_paths=PackedStringArray("innerPath", "outerPath")]
 script = ExtResource("1_mutsl")
-innerPath = NodePath("innerPath3D")
-outerPath = NodePath("outerPath3D")
 scale = 15
 numOfPts = 15
+innerPath = NodePath("innerPath3D")
+outerPath = NodePath("outerPath3D")
 
 [node name="outerPath3D" type="Path3D" parent="."]
 curve = SubResource("Curve3D_5eegi")

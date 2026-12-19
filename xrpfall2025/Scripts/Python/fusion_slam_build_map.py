@@ -1,5 +1,5 @@
 """
-slam_build_map.py
+fusion_slam_build_map.py
 
 Builds the AprilTag map (tag_map.json) from one or more mapping drives
 recorded with slam_record.py, by global factor graph optimisation:
@@ -32,11 +32,11 @@ Output (in --out, default next to laptop_fusion.py):
     slam_report.txt       per tag: sightings, uncertainty, how well they agree
 
 Usage:
-    python Scripts/slam_build_map.py runs/slam_20261206_150000
-    python Scripts/slam_build_map.py runs/lap1 runs/lap2 runs/lap3      # several drives together
-    python Scripts/slam_build_map.py runs/lap4 --prior-map tag_map.json  # add to an existing map
-    python Scripts/slam_build_map.py RUN --compare tag_map_hand.json    # compare with another map
-    python Scripts/slam_build_map.py RUN --max-dist 1.5 --no-show
+    python Scripts/Python/fusion_slam_build_map.py runs/slam_20261206_150000
+    python Scripts/Python/fusion_slam_build_map.py runs/lap1 runs/lap2 runs/lap3      # several drives together
+    python Scripts/Python/fusion_slam_build_map.py runs/lap4 --prior-map tag_map.json  # add to an existing map
+    python Scripts/Python/fusion_slam_build_map.py RUN --compare tag_map_hand.json    # compare with another map
+    python Scripts/Python/fusion_slam_build_map.py RUN --max-dist 1.5 --no-show
 
 Needs numpy and opencv (and uses scipy's sparse solver if it's installed;
 without it, long drives are solved with fewer robot poses).
@@ -56,7 +56,7 @@ for _d in (HERE, os.path.dirname(HERE)):
     if os.path.exists(os.path.join(_d, "fusion_core.py")) and _d not in sys.path:
         sys.path.insert(0, _d)
 import fusion_core
-import tag_map
+import fusion_tag_map as tag_map
 
 try:
     import scipy.sparse as sp
@@ -729,7 +729,7 @@ def main():
                          "angle_std_deg": math.degrees(math.sqrt(max(np.linalg.eigvalsh((C[:3, :3] + C[:3, :3].T) / 2).max(), 0))),
                          "observations": count[tid]}
     map_path = os.path.join(args.out, args.map_name)
-    tag_map.save(map_path, out_tags, source="slam_build_map.py, {} ({})".format(
+    tag_map.save(map_path, out_tags, source="fusion_slam_build_map.py, {} ({})".format(
         ", ".join(os.path.basename(os.path.normpath(r)) for r in args.runs), time.strftime("%Y-%m-%d %H:%M")))
 
     lines = ["SLAM tag map from {}".format(", ".join(args.runs)), ""]

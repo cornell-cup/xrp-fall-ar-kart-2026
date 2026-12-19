@@ -32,3 +32,7 @@ func _on_quit_pressed() -> void:
 
 func _on_track_editor_pressed() -> void:
 	SceneTransition.change_scene("res://Scenes/GameplayScenes/track_builder.tscn")
+
+
+func _on_credits_pressed() -> void:
+	$CreditsPopup.open()

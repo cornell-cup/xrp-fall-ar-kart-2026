@@ -15,8 +15,8 @@ markers 0.75 of the square. Measure one square with a ruler and pass it in mm
 with --square (the lens numbers don't depend on it, only the saved board size).
 
 Run:
-    python Scripts/calibrate_camera.py --square 35
-    python Scripts/calibrate_camera.py --camera rtsp://192.168.0.138:8554/cam
+    python Scripts/Python/Tools/calibrate_camera.py --square 35
+    python Scripts/Python/Tools/calibrate_camera.py --camera rtsp://192.168.0.138:8554/cam
 
 Keys: space save this view (only when enough corners are found, drawn in colour)
       c     calibrate with the saved views (needs at least 10, 15-25 is better)

@@ -5,7 +5,7 @@ extends Node
 #   - TCP 6001: raw RGB video frames, each with the kart's pose when it was taken
 #   - UDP 6002: ar_tags JSON, for the labels over AprilTags in AR mode
 #   - UDP 6003: "ACK,<seq>" from the XRP for each gamepad packet (round-trip time)
-#   - UDP 6004: steering wheel readings from wheel_bridge.py
+#   - UDP 6004: steering wheel readings from fusion_wheel_bridge.py
 # Sends:
 #   - UDP 4003 (localhost): gamepad packets, which fusion forwards to the XRP
 #   - UDP 6007: commands to fusion (send_fusion_cmd)
@@ -17,10 +17,10 @@ const VIDEO_PORT: int = 6001
 const AR_TAGS_PORT: int = 6002
 const FUSION_JSON_PORT: int = 6007
 
-const ControllerManager = preload("res://Scripts/controller_manager.gd")
+const ControllerManager = preload("res://Scripts/Core/controller_manager.gd")
 const WHEEL_ROTATION_DEG := ControllerManager.WHEEL_ROTATION_DEG
 var _controller := ControllerManager.new()
-var _view := preload("res://Scripts/ar_camera.gd").new()
+var _view := preload("res://Scripts/Core/ar_camera.gd").new()
 var wheel_pid := -1
 
 # Keep the autoload interface used by wheel_menu.gd, the HUD and Player.cs.
@@ -67,7 +67,7 @@ var udp_json_cmd: PacketPeerUDP = PacketPeerUDP.new()
 var udp_ar_tags: PacketPeerUDP = PacketPeerUDP.new()
 # Fusion process
 var fusion_pid: int = -1
-# A Python with fusion's packages, to run Scripts/laptop_fusion.py. Empty = use
+# A Python with fusion's packages, to run Scripts/Python/laptop_fusion.py. Empty = use
 # $AR_KART_PYTHON, or find the ar-kart conda env
 const FUSION_PYTHON: String = ""
 var _fusion_python: String = ""
@@ -125,7 +125,7 @@ func _fusion_launch_options() -> Array:
 	var base = _get_base_dir()
 	var options = []
 
-	var script = base.path_join("Scripts").path_join("laptop_fusion.py")
+	var script = base.path_join("Scripts/Python/laptop_fusion.py")
 	var python = _find_fusion_python() if FileAccess.file_exists(script) else ""
 	var python_option = null
 	if python != "":
@@ -467,10 +467,10 @@ func _start_wheel_bridge() -> void:
 		if wheel_pid <= 0:
 			push_warning("Could not start the bundled wheel bridge")
 		return
-	var script = _get_base_dir().path_join("Scripts").path_join("wheel_bridge.py")
+	var script = _get_base_dir().path_join("Scripts/Python/fusion_wheel_bridge.py")
 	var python = _find_fusion_python() if FileAccess.file_exists(script) else ""
 	if python == "":
-		print("[NetworkReceiver] Wheel bridge not started (needs the ar-kart Python and Scripts/wheel_bridge.py)")
+		print("[NetworkReceiver] Wheel bridge not started (needs the ar-kart Python and Scripts/Python/fusion_wheel_bridge.py)")
 		return
 	var args = ["-B", "-u", "-X", "utf8", script]
 	if not OS.has_feature("editor"):
@@ -488,7 +488,7 @@ func _stop_wheel_bridge() -> void:
 		wheel_pid = -1
 	# a bridge left over from a run that didn't quit cleanly would keep the wheel claimed
 	if OS.get_name() != "Windows":
-		OS.execute("pkill", ["-f", "wheel_bridge.py"])
+		OS.execute("pkill", ["-f", "fusion_wheel_bridge.py"])
 
 
 # AR mode setup

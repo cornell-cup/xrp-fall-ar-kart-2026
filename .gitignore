@@ -23,8 +23,8 @@ venv/
 
 road_models.blend
 xrpfall2025/export/
-xrpfall2025/Scripts/build/
-xrpfall2025/Scripts/dist/
+xrpfall2025/Scripts/Python/build/
+xrpfall2025/Scripts/Python/dist/
 
 __pycache__/
 *.pyc

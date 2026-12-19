@@ -1,6 +1,6 @@
 [gd_scene load_steps=2 format=3 uid="uid://dnkv3f1fu5fc8"]
 
-[ext_resource type="Script" uid="uid://ibq86653aeb7" path="res://Scripts/SceneManager.cs" id="1_xfxuq"]
+[ext_resource type="Script" uid="uid://ibq86653aeb7" path="res://Scripts/Gameplay/SceneManager.cs" id="1_xfxuq"]
 
 [node name="SceneManager" type="Node"]
 script = ExtResource("1_xfxuq")

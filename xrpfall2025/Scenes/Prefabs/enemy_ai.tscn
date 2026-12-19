@@ -1,6 +1,6 @@
 [gd_scene load_steps=4 format=3 uid="uid://h53l8sihrgy"]
 
-[ext_resource type="Script" path="res://Scripts/Characters/EnemyAi.cs" id="1_gnafk"]
+[ext_resource type="Script" path="res://Scripts/Gameplay/Characters/EnemyAi.cs" id="1_gnafk"]
 [ext_resource type="PackedScene" path="res://Assets/3dmodels/enemy_kart.glb" id="2_gnafk"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_gnafk"]

@@ -20,7 +20,7 @@ var _stop_packets_left: int = 0
 var _drive_pad_id := -1
 
 # Steering wheel (Thrustmaster TMX or Logitech G29)
-# macOS has no game controller driver for these, so Scripts/wheel_bridge.py reads the
+# macOS has no game controller driver for these, so Scripts/Python/fusion_wheel_bridge.py reads the
 # wheel and sends "WHEEL,<steer>,<gas>,<brake>,<buttons>" here. While it's sending, the
 # wheel drives the kart instead of the gamepad
 const WHEEL_PORT: int = 6004

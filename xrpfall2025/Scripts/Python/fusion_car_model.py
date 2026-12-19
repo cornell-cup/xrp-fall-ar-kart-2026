@@ -1,9 +1,9 @@
 """
-car_model.py
+fusion_car_model.py
 
 The kart's dynamics model: the one place it's written down. Both use it:
     - ackermann_simple_ekf.predict()  (the EKF's prediction step)
-    - Scripts/twin_replay.py           (the digital twin: the recorded inputs
+    - Scripts/Python/Tools/twin_replay.py           (the digital twin: the recorded inputs
                                         run through this model on their own)
 so whatever you change here, and whatever the twin's tuning shows, carries
 straight over to the EKF.

@@ -7,7 +7,7 @@
 [ext_resource type="PackedScene" uid="uid://dqemkqrkjrxoy" path="res://Scenes/Prefabs/checkpoint_manager.tscn" id="5_hbpqu"]
 [ext_resource type="PackedScene" uid="uid://b0pyubict3ifh" path="res://Scenes/Prefabs/finishline.tscn" id="5_t5l7q"]
 [ext_resource type="Script" uid="uid://bonnmavfkfsmn" path="res://Scenes/GameplayScenes/track_loader.gd" id="5_v66ti"]
-[ext_resource type="Script" uid="uid://bt3tde2617biy" path="res://Scripts/minimap_2d.gd" id="10_minimap"]
+[ext_resource type="Script" uid="uid://bt3tde2617biy" path="res://Scripts/UI/minimap_2d.gd" id="10_minimap"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
 size = Vector3(400, 1, 400)

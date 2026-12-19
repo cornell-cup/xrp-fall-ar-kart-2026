@@ -1,6 +1,6 @@
-[gd_scene load_steps=14 format=3 uid="uid://bmeufvqsj8ocv"]
+[gd_scene load_steps=15 format=3 uid="uid://bmeufvqsj8ocv"]
 
-[ext_resource type="Script" uid="uid://bcs5fr58pstg" path="res://Scripts/title_screen.gd" id="1_4wxs3"]
+[ext_resource type="Script" uid="uid://bcs5fr58pstg" path="res://Scripts/UI/title_screen.gd" id="1_4wxs3"]
 [ext_resource type="Theme" uid="uid://dtpq031k23ppy" path="res://Assets/ar_kart_ui/godot/ar_kart_theme.tres" id="2_theme"]
 [ext_resource type="Script" uid="uid://dbf37k71wdla4" path="res://Assets/ar_kart_ui/godot/streak_background.gd" id="3_streaks"]
 [ext_resource type="Texture2D" uid="uid://b0ys85b4jj1na" path="res://Assets/ar_kart_ui/logos/ar_kart_racing_logo@2x.png" id="4_logo"]
@@ -8,7 +8,8 @@
 [ext_resource type="Texture2D" uid="uid://vw4r1fcult8q" path="res://Assets/ar_kart_ui/logos/xrp-logo.png" id="6_xrp"]
 [ext_resource type="FontVariation" uid="uid://d37faedn21306" path="res://UI/rubik_black.tres" id="8_black"]
 [ext_resource type="PackedScene" path="res://Scenes/Prefabs/status_bar.tscn" id="9_statusbar"]
-[ext_resource type="Script" uid="uid://op70qnfkwf5d" path="res://Scripts/hover_button.gd" id="hover_button"]
+[ext_resource type="PackedScene" path="res://Scenes/Prefabs/credits_popup.tscn" id="10_credits"]
+[ext_resource type="Script" uid="uid://op70qnfkwf5d" path="res://Scripts/UI/hover_button.gd" id="hover_button"]
 [ext_resource type="Texture2D" uid="uid://dy8mj8rslmhbp" path="res://Assets/ar_kart_ui/icons/quit_button_hover@2x.png" id="quit_hover"]
 [ext_resource type="Texture2D" uid="uid://ds1nf50tkg00o" path="res://Assets/ar_kart_ui/icons/quit_button_normal@2x.png" id="quit_normal"]
 [ext_resource type="Texture2D" uid="uid://d11w2hgan44ll" path="res://Assets/ar_kart_ui/icons/quit_button_pressed@2x.png" id="quit_pressed"]
@@ -63,9 +64,9 @@ stretch_mode = 5
 process_mode = 3
 layout_mode = 0
 offset_left = 1230.0
-offset_top = 300.0
+offset_top = 216.0
 offset_right = 1800.0
-offset_bottom = 424.0
+offset_bottom = 340.0
 theme_override_fonts/font = ExtResource("8_black")
 theme_override_font_sizes/font_size = 56
 text = "START"
@@ -76,9 +77,9 @@ hover_sound = true
 process_mode = 3
 layout_mode = 0
 offset_left = 1230.0
-offset_top = 468.0
+offset_top = 384.0
 offset_right = 1800.0
-offset_bottom = 592.0
+offset_bottom = 508.0
 theme_type_variation = &"BlueButton"
 theme_override_fonts/font = ExtResource("8_black")
 theme_override_font_sizes/font_size = 56
@@ -90,13 +91,27 @@ hover_sound = true
 process_mode = 3
 layout_mode = 0
 offset_left = 1230.0
-offset_top = 636.0
+offset_top = 552.0
 offset_right = 1800.0
-offset_bottom = 760.0
+offset_bottom = 676.0
 theme_type_variation = &"WhiteButton"
 theme_override_fonts/font = ExtResource("8_black")
 theme_override_font_sizes/font_size = 56
 text = "TRACK BUILDER"
+script = ExtResource("hover_button")
+hover_sound = true
+
+[node name="CreditsButton" type="Button" parent="."]
+process_mode = 3
+layout_mode = 0
+offset_left = 1230.0
+offset_top = 720.0
+offset_right = 1800.0
+offset_bottom = 844.0
+theme_type_variation = &"BlackButton"
+theme_override_fonts/font = ExtResource("8_black")
+theme_override_font_sizes/font_size = 56
+text = "CREDITS"
 script = ExtResource("hover_button")
 hover_sound = true
 
@@ -188,7 +203,11 @@ texture = ExtResource("6_xrp")
 expand_mode = 1
 stretch_mode = 5
 
+[node name="CreditsPopup" parent="." instance=ExtResource("10_credits")]
+layout_mode = 1
+
 [connection signal="pressed" from="StartButton" to="." method="_on_start_button_pressed"]
 [connection signal="pressed" from="FreePlayButton" to="." method="_on_free_play_pressed"]
 [connection signal="pressed" from="Track Builder" to="." method="_on_track_editor_pressed"]
+[connection signal="pressed" from="CreditsButton" to="." method="_on_credits_pressed"]
 [connection signal="pressed" from="QuitButton" to="." method="_on_quit_pressed"]

@@ -1,6 +1,6 @@
 [gd_scene load_steps=4 format=3 uid="uid://cbhuwjvyk2t2t"]
 
-[ext_resource type="Script" path="res://Scripts/Characters/Player.cs" id="1_4flbx"]
+[ext_resource type="Script" path="res://Scripts/Gameplay/Characters/Player.cs" id="1_4flbx"]
 [ext_resource type="PackedScene" path="res://Assets/3dmodels/kart.glb" id="2_pv3ct"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_onrkg"]

@@ -7,7 +7,7 @@ signal canceled
 signal track_deleted(path: String)
 
 const TRACKS_DIR := "user://tracks"
-const HOVER_BUTTON := preload("res://Scripts/hover_button.gd")
+const HOVER_BUTTON := preload("res://Scripts/UI/hover_button.gd")
 const ROW_FONT := preload("res://UI/rubik_black.tres")
 const UI_THEME := preload("res://Assets/ar_kart_ui/godot/ar_kart_theme.tres")
 

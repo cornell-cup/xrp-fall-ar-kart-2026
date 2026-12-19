@@ -4,7 +4,7 @@ twin_replay.py
 Replays a recording from twin_record.py, offline, with two things running on it:
 
   THE TWIN (magenta outline)   the recorded throttle and servo inputs run through
-                               the dynamics model (car_model.py) on their own, no
+                               the dynamics model (fusion_car_model.py) on their own, no
                                sensors: where the model says the kart goes
   THE EKF  (orange, ellipse)   laptop_fusion's whole fusion (fusion_core.py, the
                                same code that runs live) re-run on the recorded
@@ -36,19 +36,19 @@ The numbers (on screen, and with --metrics):
   EKF    position vs the tags (RMS), and NIS per sensor over the whole run: its
          average should be inside the 95% band (green)
 
-Setup: put car_model.py, fusion_core.py and ackermann_simple_ekf.py next to
+Setup: put fusion_car_model.py, fusion_core.py and fusion_ackermann_simple_ekf.py next to
 laptop_fusion.py (this looks for them in the folder above this one, or give
 --fusion-dir), and this file next to pose_overlay.py. Needs numpy and opencv,
 nothing online.
 
 Usage:
-    python Scripts/twin_replay.py runs/run_20261123_120000
-    python Scripts/twin_replay.py RUN --resync 3
-    python Scripts/twin_replay.py RUN --metrics                  # numbers only
-    python Scripts/twin_replay.py RUN --export overlay.mp4       # render to a video
-    python Scripts/twin_replay.py RUN --fit STEER_RATIO_LEFT,STEER_RATIO_RIGHT,SERVO_CENTER_DEG --resync 3 --save
-    python Scripts/twin_replay.py RUN --fit TURN_SLIP,WHEEL_RADIUS --save     # re-runs the EKF: slower
-    python Scripts/twin_replay.py RUN --from-run                 # start from the run's own settings
+    python Scripts/Python/Tools/twin_replay.py runs/run_20261123_120000
+    python Scripts/Python/Tools/twin_replay.py RUN --resync 3
+    python Scripts/Python/Tools/twin_replay.py RUN --metrics                  # numbers only
+    python Scripts/Python/Tools/twin_replay.py RUN --export overlay.mp4       # render to a video
+    python Scripts/Python/Tools/twin_replay.py RUN --fit STEER_RATIO_LEFT,STEER_RATIO_RIGHT,SERVO_CENTER_DEG --resync 3 --save
+    python Scripts/Python/Tools/twin_replay.py RUN --fit TURN_SLIP,WHEEL_RADIUS --save     # re-runs the EKF: slower
+    python Scripts/Python/Tools/twin_replay.py RUN --from-run                 # start from the run's own settings
 
 Keys:
     space  play / pause           a / d  one frame back / forward
@@ -85,7 +85,7 @@ def import_fusion(fusion_dir):
     else:
         raise SystemExit("Can't find fusion_core.py (looked in {}); give --fusion-dir".format(", ".join(candidates)))
     global car_model, fusion_core
-    import car_model
+    import fusion_car_model as car_model
     import fusion_core
 
 
@@ -890,7 +890,7 @@ def main():
                     help="settings file: loaded over the recording's settings, saved with s "
                          "(default: twin_params.json next to this script)")
     ap.add_argument("--from-run", action="store_true", help="ignore the settings file; start from the recording's")
-    ap.add_argument("--fusion-dir", help="folder with fusion_core.py and car_model.py (default: the one above this)")
+    ap.add_argument("--fusion-dir", help="folder with fusion_core.py and fusion_car_model.py (default: the one above this)")
     ap.add_argument("--resync", type=float, default=3.0, help="restart the twin from the EKF every N s (0 = never)")
     ap.add_argument("--delay", type=float, default=None, help="overhead camera delay, s (default: the run's)")
     ap.add_argument("--metrics", action="store_true", help="print the numbers and exit")

@@ -11,7 +11,7 @@ Records a run for the digital twin and for tuning the EKF offline:
         fused   the live estimate after each packet, and its NIS values
         config  fusion's settings (sent every 2 s)
 Everything is timestamped with time.time() on this laptop, so video and data line
-up. Scripts/twin_replay.py then re-runs the fusion and the twin on the recording.
+up. Scripts/Python/Tools/twin_replay.py then re-runs the fusion and the twin on the recording.
 
 Run fusion (or the game, which starts it) as usual, and this alongside it. It
 needs the overhead camera, so close pose_overlay.py first (it uses the same
@@ -24,8 +24,8 @@ Saved in a new folder (runs/run_YYYYmmdd_HHMMSS by default):
     meta.json      camera, image size, overhead delay, the floor calibration
 
 Usage:
-    python Scripts/twin_record.py                 # camera 0
-    python Scripts/twin_record.py --camera 1 --out runs/figure8
+    python Scripts/Python/Tools/twin_record.py                 # camera 0
+    python Scripts/Python/Tools/twin_record.py --camera 1 --out runs/figure8
 
 Keys: q / Esc stop and save
 """

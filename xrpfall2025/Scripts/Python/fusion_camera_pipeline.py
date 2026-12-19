@@ -279,7 +279,7 @@ class CameraPipeline:
             valid = [t for t in results if 0 <= t.tag_id <= cfg.MAX_TAG_ID]
 
             # every tag in view, as the detector saw it (tag pose in the camera frame),
-            # for Scripts/slam_record.py to build the tag map from
+            # for Scripts/Python/Tools/slam_record.py to build the tag map from
             if valid:
                 self.tap("detections", time.time(), frame_time=frame_time, tags=[
                     {"id": int(t.tag_id), "R": np.asarray(t.pose_R).tolist(),

@@ -23,8 +23,8 @@ Only stretches where the servo held still and the kart was moving count, so
 record some steady turns at several servo angles each way, and some straights.
 
 Usage:
-    python Scripts/steering_check.py runs/run_20261124_220848
-    python Scripts/steering_check.py RUN --gyro-scale 1.017      # if not in the recording's settings
+    python Scripts/Python/Tools/steering_check.py runs/run_20261124_220848
+    python Scripts/Python/Tools/steering_check.py RUN --gyro-scale 1.017      # if not in the recording's settings
 """
 
 import argparse

@@ -1,6 +1,6 @@
 [gd_scene load_steps=3 format=3 uid="uid://hsv561xt1o74"]
 
-[ext_resource type="Script" uid="uid://dj32kpbygot1u" path="res://Scripts/Checkpoint.cs" id="1_2jtm5"]
+[ext_resource type="Script" uid="uid://dj32kpbygot1u" path="res://Scripts/Gameplay/Checkpoint.cs" id="1_2jtm5"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_5hkb7"]
 

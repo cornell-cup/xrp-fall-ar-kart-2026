@@ -3,7 +3,7 @@ import time
 
 import numpy as np
 
-import car_model
+import fusion_car_model as car_model
 
 
 class ackermann_simple_ekf:
@@ -19,7 +19,7 @@ class ackermann_simple_ekf:
         gamma  steering servo angle in radians (pi/2 = 90° = straight ahead)
 
     Motion model (kinematic bicycle, with the speed following the throttle;
-    the equations themselves are in car_model.py, shared with the digital twin):
+    the equations themselves are in fusion_car_model.py, shared with the digital twin):
         x'     = v cos(theta)
         y'     = v sin(theta)
         theta' = s v tan(r (gamma - 90°)) / L
@@ -231,7 +231,7 @@ class ackermann_simple_ekf:
         dt = total / steps
         for _ in range(steps):
             x, y, th, v = (float(a) for a in self._state[:, 0])
-            # the model step (car_model.py), and its Jacobian at the state before it
+            # the model step (fusion_car_model.py), and its Jacobian at the state before it
             self._state = np.array(car_model.step(x, y, th, v, u, k, self._model, dt)).reshape(4, 1)
             G = np.array(car_model.jacobian(th, v, k, self._model, dt))
             if self._speed_scaled_noise and self._top_speed:

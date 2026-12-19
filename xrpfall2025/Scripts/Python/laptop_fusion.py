@@ -8,21 +8,27 @@ Single laptop-side fusion + routing node. Combines:
     3. Ackermann EKF from the XRP's sensors (sensor thread): each encoder
        packet runs predict + encoder correction, each IMU packet predict + IMU
        correction; tag poses are worked in gradually
-    4. Forwards fused state to Godot (UDP 6000, JSON {x, y, angle})
-    5. Streams raw RGB video frames to Godot (TCP 6001)
+    4. Forwards fused state to Godot (UDP 6000, JSON {x, y, angle}), only
+       while the XRP is being heard
+    5. Streams RGB video frames to Godot (TCP 6001), each with the kart's
+       pose when it was taken
     6. Forwards Godot gamepad packets to the XRP (UDP 4003 -> XRP:4002)
-    7. Forwards AprilTag detections to Godot (UDP 6002, JSON ar_tags)
+    7. Forwards AprilTag detections to Godot (UDP 6002, JSON ar_tags, ~30 Hz)
        for the labels above each detected tag in AR mode
+    8. Takes Track Builder commands from Godot (UDP 6007, JSON {cmd, seq},
+       acked back) and builds the track's tag map (control thread)
 
 Architecture:
     XRP   --ENC / IMU packets--UDP:5005---------> us  (see xrp_raw_sensors.py)
-    Pi    --RTSP------------------------------> us
+    Pi    --RTSP (TCP)-------TCP:8554---------> us
     us    --{x,y,angle} JSON--UDP:6000--------> Godot (kart pose)
-    us    --raw RGB frames---TCP:6001---------> Godot (video backdrop)
+    us    --RGB frames + pose-TCP:6001--------> Godot (video backdrop)
     us    --ar_tags JSON-----UDP:6002---------> Godot (AR overlays)
+    Godot --{cmd,seq} JSON---UDP:6007---------> us  (Track Builder; acked back)
     us    --pose + covariance-UDP:6005--------> pose_overlay.py (optional)
-    us    --raw packets, tags-UDP:6006--------> Scripts/slam_record.py / twin_record.py (optional)
+    us    --raw packets, tags-UDP:6006--------> Scripts/Python/Tools/slam_record.py / twin_record.py (optional)
     Godot --gamepad bytes----UDP:4003---------> us --UDP:4002--> XRP
+    (XRP --"ACK,<seq>"--UDP:6003--> Godot directly, for latency; not through us)
 """
 # IMPORTANT: env vars must be set BEFORE `import cv2`
 
@@ -95,7 +101,7 @@ import time
 import math
 import json
 import socket
-from drive_guard import DriveGuard
+from fusion_drive_guard import DriveGuard
 
 import numpy as np
 
@@ -106,11 +112,11 @@ for _d in (_here, os.path.join(_here, "Scripts")):
     if os.path.exists(os.path.join(_d, "fusion_core.py")) and _d not in sys.path:
         sys.path.insert(0, _d)
 import fusion_core
-import tag_map
-import track_mapper
+import fusion_tag_map as tag_map
+import fusion_track_mapper as track_mapper
 
 import fusion_config as cfg
-from camera_pipeline import CameraPipeline, video_packet
+from fusion_camera_pipeline import CameraPipeline, video_packet
 
 reset_pose = False
 
@@ -155,7 +161,7 @@ def control_thread():
         #   launch tags) or null (no tags)
         # located: ok once tags have placed the kart since the start (no reset needed)
         # record (dir), lap_start, lap_end, build_map: the Track Builder's tag map
-        #   (track_mapper.py)
+        #   (fusion_track_mapper.py)
 
         if last_done == (addr, seq):
             pass   # a resend of a command already done only needs its ack again
@@ -214,7 +220,7 @@ def control_thread():
 
 
 # Saved once as a file, to compare with a SLAM map:
-# python Scripts/slam_build_map.py ... --compare tag_map_hand.json
+# python Scripts/Python/fusion_slam_build_map.py ... --compare tag_map_hand.json
 _hand_path = os.path.join(_here, "tag_map_hand.json")
 if not getattr(sys, "frozen", False) and not os.path.exists(_hand_path):
     try:
@@ -233,7 +239,7 @@ mapper = track_mapper.TrackMapper()
 
 
 def twin_tap(kind, t, **data):
-    """Sends one event to TWIN_TAP_PORT for Scripts/twin_record.py, and to the
+    """Sends one event to TWIN_TAP_PORT for Scripts/Python/Tools/twin_record.py, and to the
     Track Builder's recording if there's one going."""
     data["kind"], data["t"] = kind, t
     try:
@@ -363,7 +369,7 @@ def sensor_ekf_thread():
 
         tag_pose = camera.tag_pose()
 
-        # for Scripts/twin_record.py: the packet, its arrival time and tag pose
+        # for Scripts/Python/Tools/twin_record.py: the packet, its arrival time and tag pose
         # (and the settings every 2 s)
         if now - last_config_tap >= 2.0:
             twin_tap("config", now, config=core.cfg)

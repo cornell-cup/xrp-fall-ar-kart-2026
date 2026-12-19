@@ -83,7 +83,7 @@ func tags_in_track_frame(tag_map: Dictionary, curve: Curve3D) -> Dictionary:
 		tag.erase("position_std_m")
 	tag_map.erase("start")
 	tag_map.erase("lap_path")
-	# JSON only has floats here; tag_map.py wants version 1
+	# JSON only has floats here; fusion_tag_map.py wants version 1
 	tag_map["version"] = int(tag_map["version"])
 	return tag_map
 

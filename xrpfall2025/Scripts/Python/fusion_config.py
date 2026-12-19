@@ -24,11 +24,11 @@ GODOT_VIDEO_PORT = 6001
 GODOT_AR_TAGS_PORT = 6002    # visible tags for the AR overlay
 
 # The estimate, its uncertainty and the latest tag pose, as JSON, for
-# Scripts/pose_overlay.py. Sent with every pose; nothing needs to be listening
+# Scripts/Python/Tools/pose_overlay.py. Sent with every pose; nothing needs to be listening
 DEBUG_POSE_HOST = "127.0.0.1"
 DEBUG_POSE_PORT = 6005
 # Every XRP packet, tag pose, estimate and the settings, as JSON with arrival
-# times, for Scripts/twin_record.py to record and Scripts/twin_replay.py to
+# times, for Scripts/Python/Tools/twin_record.py to record and Scripts/Python/Tools/twin_replay.py to
 # re-run. Nothing needs to be listening
 TWIN_TAP = True
 TWIN_TAP_PORT = 6006
@@ -68,7 +68,7 @@ Camera_params = [550.211, 548.004, 635.814, 359.188]
 TAG_SIZE = 0.08576
 # Tags with higher IDs are ignored as stray detections
 MAX_TAG_ID = 31
-# Tag positions from Scripts/slam_build_map.py; if missing, HAND_TAG_WORLD is used
+# Tag positions from Scripts/Python/fusion_slam_build_map.py; if missing, HAND_TAG_WORLD is used
 # PyInstaller places data beside the bundled script under _internal.
 TAG_MAP_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tag_map.json")
 
@@ -149,14 +149,14 @@ FULL_LOCK_TURN_DIAMETER_M = 0.75
 FULL_LOCK_SERVO_DEG = 40.0
 STEER_RATIO = math.degrees(math.atan(WHEELBASE / (FULL_LOCK_TURN_DIAMETER_M / 2))) / FULL_LOCK_SERVO_DEG
 # Per-direction ratios, if the kart turns tighter one way. Measure like STEER_RATIO
-# or fit in Scripts/twin_replay.py (--fit STEER_RATIO_LEFT,STEER_RATIO_RIGHT)
+# or fit in Scripts/Python/Tools/twin_replay.py (--fit STEER_RATIO_LEFT,STEER_RATIO_RIGHT)
 STEER_RATIO_LEFT = STEER_RATIO
 STEER_RATIO_RIGHT = 0.5176
 # +1: servo below 90° turns the kart right (clockwise). Flip if the fused heading
 # turns opposite to the kart
 STEER_SIGN = 1.0
 # Servo angle that actually drives straight (linkage trim). Fit in
-# Scripts/twin_replay.py (--fit SERVO_CENTER_DEG) or find by trial
+# Scripts/Python/Tools/twin_replay.py (--fit SERVO_CENTER_DEG) or find by trial
 SERVO_CENTER_DEG = 100.0
 # Rear-wheel slip in turns, 0..1 (encoders over-reading). ~0 with the XRP's
 # differential; if --fit TURN_SLIP finds more, check the XRP's steering settings

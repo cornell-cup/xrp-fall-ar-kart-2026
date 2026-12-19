@@ -32,11 +32,11 @@ this script alongside it. It needs numpy and opencv (the ar-kart environment
 has both).
 
 Usage:
-    python Scripts/pose_overlay.py                  # camera 0
-    python Scripts/pose_overlay.py --camera 1       # another USB camera
-    python Scripts/pose_overlay.py --camera rtsp://...   # or a stream / video file
-    python Scripts/pose_overlay.py --recalibrate    # click the floor points again
-    python Scripts/pose_overlay.py --record run1.mp4
+    python Scripts/Python/Tools/pose_overlay.py                  # camera 0
+    python Scripts/Python/Tools/pose_overlay.py --camera 1       # another USB camera
+    python Scripts/Python/Tools/pose_overlay.py --camera rtsp://...   # or a stream / video file
+    python Scripts/Python/Tools/pose_overlay.py --recalibrate    # click the floor points again
+    python Scripts/Python/Tools/pose_overlay.py --record run1.mp4
 
 Calibration: the first time (or with --recalibrate, or key c), click each floor
 point in CALIB_POINTS in the camera image, in the order shown: the floor under

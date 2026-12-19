@@ -8,7 +8,7 @@ corrections, and working in the AprilTag poses). It's a class that's given each
 packet with the time it arrived, instead of reading the clock and a socket
 itself, so the very same code runs:
     - live, in laptop_fusion.py's sensor thread
-    - offline, in Scripts/twin_replay.py, re-running a recording with
+    - offline, in Scripts/Python/Tools/twin_replay.py, re-running a recording with
       different settings to tune the EKF
 
 The settings are a dict with the names of laptop_fusion.py's constants
@@ -25,13 +25,13 @@ import sys
 
 import numpy as np
 
-# car_model.py and ackermann_simple_ekf.py are next to this file
+# fusion_car_model.py and fusion_ackermann_simple_ekf.py are next to this file
 _here = os.path.dirname(os.path.abspath(__file__))
 if _here not in sys.path:
     sys.path.insert(0, _here)
 
-import car_model
-from ackermann_simple_ekf import ackermann_simple_ekf
+import fusion_car_model as car_model
+from fusion_ackermann_simple_ekf import ackermann_simple_ekf
 
 CONFIG_KEYS = [
     # kart and model

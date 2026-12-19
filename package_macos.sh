@@ -20,15 +20,15 @@ trap 'rm -rf -- "$stage"' EXIT
 bundle="$stage/xrpFall2025.app"
 ditto "$app" "$bundle"
 (
-    cd Scripts
+    cd Scripts/Python
     python -m PyInstaller --workpath "$stage/work" --distpath "$stage/dist" laptop_fusion.spec
     python -m PyInstaller --workpath "$stage/work" --distpath "$stage/dist" \
-        --specpath "$stage" --collect-all libusb_package wheel_bridge.py
+        --specpath "$stage" --name wheel_bridge --collect-all libusb_package fusion_wheel_bridge.py
 )
 resources="$bundle/Contents/Resources"
 mv "$stage/dist/laptop_fusion" "$resources/fusion"
 mv "$stage/dist/wheel_bridge" "$resources/wheel_bridge"
-cmp Scripts/tag_map.json "$resources/fusion/_internal/tag_map.json"
+cmp Scripts/Python/tag_map.json "$resources/fusion/_internal/tag_map.json"
 for helper in fusion/laptop_fusion wheel_bridge/wheel_bridge; do
     lipo "$resources/$helper" -verify_arch "$(uname -m)"
 done

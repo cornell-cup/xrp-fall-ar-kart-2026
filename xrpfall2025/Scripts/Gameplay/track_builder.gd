@@ -3,7 +3,7 @@ extends Node
 const START_POSITION := Vector3.ZERO
 const START_FACING := Vector3.FORWARD
 
-const TrackGeometry = preload("res://Scripts/track_geometry.gd")
+const TrackGeometry = preload("res://Scripts/Gameplay/track_geometry.gd")
 const START_RADIUS_M := TrackGeometry.START_RADIUS_M
 const UNITS_PER_METRE := TrackGeometry.UNITS_PER_METRE
 const PATH_STEP_M := TrackGeometry.PATH_STEP_M
@@ -27,7 +27,7 @@ const PROMPT_LINE_UP := ["LINE UP TO FINISH", "Put the real kart right where it 
 
 const TRACKS_DIR := "user://tracks"
 const TRACK_TEMPLATE := "res://real_track.tscn"
-# Fusion records the lap here and makes the AprilTag map from it (track_mapper.py)
+# Fusion records the lap here and makes the AprilTag map from it (fusion_track_mapper.py)
 const RECORDING_DIR := "user://track_recording"
 const TAG_MAP_TIMEOUT_MS := 60000
 # Fusion's corrected lap must be this close (fraction) to the game's lap length, or
@@ -297,7 +297,7 @@ func _save_track(track_name: String) -> void:
 	SceneTransition.change_scene(RACE_SETUP_SCENE)
 
 
-# Fusion's tag map of the lap (see track_mapper.py), or empty if there isn't a
+# Fusion's tag map of the lap (see fusion_track_mapper.py), or empty if there isn't a
 # good one (the track is saved without tags)
 func _make_tag_map() -> Dictionary:
 	var seq := NetworkReceiver.send_fusion_cmd({"cmd": "build_map"}, TAG_MAP_TIMEOUT_MS)
