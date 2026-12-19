@@ -157,28 +157,14 @@ the device exclusively can prevent detection.
 - **After carrying the XRP around, restart it on the floor** and leave it still for about 5 seconds.
   Being carried can leave its gyro reporting a constant turn: the kart then curls off to one side in
   the game while the real one goes straight.
-- Turn off the Mac's **Low Power Mode** (System Settings → Battery) and plug in the charger.
+- Turn off the Mac's **Low Power Mode** (System Settings -> Battery) and plug in the charger.
 - The Wi-Fi matters most: keep the router close to the track, and use 5 GHz or Ethernet if you can.
 
 ## Steering wheel
-- **Gas / brake pedals and the wheel** drive the kart.
-- **PS button** (G29) or **right paddle:** use an item.
+- **Gas/Brake pedals and the wheel** drive the kart.
+- **right paddle:** use an item.
 - **Menus:** the d-pad moves between buttons, turning the wheel steps through them, and the gas
-  pedal or **A / cross** presses one. **B / circle** or **Options** goes back.
-
-# Settings worth knowing
-
-| Setting | Where | What it does |
-| :--- | :--- | :--- |
-| `CAMERA_LATENCY_S` (0.17) | `Scripts/Python/fusion_config.py` | How old a camera frame is when it arrives. If the AR objects move before the video in turns, raise it by 0.02; after the video, lower it. |
-| `TAG_SMOOTH_S` (0.5) | `Scripts/Python/fusion_config.py` | How gradually the tags' corrections are eased in. |
-| `TAG_HEADING_GAIN` (0.03) / `TAG_PARKED_GAIN` (0.25) | `Scripts/Python/fusion_config.py` | How hard each tag reading turns the kart while driving / while parked at the start. |
-| `TAG_PARKED_MAX_HEADING_DEG` (15) | `Scripts/Python/fusion_config.py` | While parked at the start, tag headings further off than this are ignored. A close tag can read a steady wrong heading from the start line. |
-| `TAG_RECOVER_MIN_TAGS` (2) | `Scripts/Python/fusion_config.py` | A tag whose heading is steadily over 25° off is ignored as mis-mapped, unless this many different tags agree on the offset. Then the heading is corrected (after a bad start or a bump). 0 = off. |
-| `VIDEO_HOLD_S` (0.020) | `Scripts/Python/fusion_config.py` | Starts playback with a 20 ms buffer. It adapts to frame timing between `VIDEO_MIN_HOLD_S` (10 ms) and `VIDEO_MAX_HOLD_S` (40 ms). |
-| `AR_VIDEO_DELAY_S` (0.15) | `Scripts/Core/ar_camera.gd` | Only used for frames that come without the kart's position (no XRP). |
-| `SPEEDSCALE` (0.8) | `Scripts/Gameplay/Characters/EnemyAi.cs` | Enemy kart speed (1 = full speed). |
-| `RISE_S` (0.5) | `Scenes/GameplayScenes/track_loader.gd` | How long a track's neon buildings take to rise out of the ground. |
+  pedal or **X** presses one. **O* goes back.
 
 # When something's wrong
 - **Logs:** `xrpfall2025/fusion.log` (camera, tags, tracking), `xrpfall2025/wheel_bridge.log`
