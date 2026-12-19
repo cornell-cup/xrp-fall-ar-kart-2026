@@ -1,6 +1,6 @@
 [gd_scene load_steps=25 format=3 uid="uid://cexyth8mmkpa5"]
 
-[ext_resource type="Script" uid="uid://cmn3yomsk53u2" path="res://Scripts/customization_screen.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://cmn3yomsk53u2" path="res://Scripts/UI/customization_screen.gd" id="1_script"]
 [ext_resource type="Theme" uid="uid://dtpq031k23ppy" path="res://Assets/ar_kart_ui/godot/ar_kart_theme.tres" id="2_theme"]
 [ext_resource type="Script" uid="uid://dbf37k71wdla4" path="res://Assets/ar_kart_ui/godot/streak_background.gd" id="3_streaks"]
 [ext_resource type="ButtonGroup" uid="uid://bamt45mhkoyvk" path="res://UI/car_buttons.tres" id="4_cars"]
@@ -8,7 +8,8 @@
 [ext_resource type="Texture2D" uid="uid://bjq5o8nfx4eo7" path="res://Assets/ar_kart_ui/icons/round_button_back@2x.png" id="6_back"]
 [ext_resource type="FontVariation" uid="uid://d37faedn21306" path="res://UI/rubik_black.tres" id="7_black"]
 [ext_resource type="PackedScene" path="res://Scenes/Prefabs/status_bar.tscn" id="9_statusbar"]
-[ext_resource type="Script" uid="uid://op70qnfkwf5d" path="res://Scripts/hover_button.gd" id="hover_button"]
+[ext_resource type="PackedScene" uid="uid://bqhhm4mo1m6ox" path="res://Scenes/Prefabs/track_picker_popup.tscn" id="10_picker"]
+[ext_resource type="Script" uid="uid://op70qnfkwf5d" path="res://Scripts/UI/hover_button.gd" id="hover_button"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_none"]
 
@@ -46,9 +47,9 @@ corner_radius_bottom_left = 36
 corner_detail = 20
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_aqua"]
-bg_color = Color(0.243, 0.835, 0.851, 1)
+bg_color = Color(0.816, 0.067, 0.169, 1)
 border_width_bottom = 8
-border_color = Color(0.157, 0.667, 0.69, 1)
+border_color = Color(0.557, 0.039, 0.11, 1)
 corner_radius_top_left = 128
 corner_radius_top_right = 128
 corner_radius_bottom_right = 128
@@ -66,9 +67,9 @@ corner_radius_bottom_left = 32
 corner_detail = 20
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_red"]
-bg_color = Color(0.878, 0.118, 0.22, 1)
+bg_color = Color(0, 0.439, 1, 1)
 border_width_bottom = 8
-border_color = Color(0.557, 0.039, 0.11, 1)
+border_color = Color(0, 0.322, 0.761, 1)
 corner_radius_top_left = 128
 corner_radius_top_right = 128
 corner_radius_bottom_right = 128
@@ -76,9 +77,9 @@ corner_radius_bottom_left = 128
 corner_detail = 20
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_green"]
-bg_color = Color(0.475, 0.808, 0.29, 1)
+bg_color = Color(0.086, 0.11, 0.157, 1)
 border_width_bottom = 8
-border_color = Color(0.29, 0.62, 0.169, 1)
+border_color = Color(0.043, 0.059, 0.09, 1)
 corner_radius_top_left = 128
 corner_radius_top_right = 128
 corner_radius_bottom_right = 128
@@ -154,8 +155,6 @@ corner_radius_top_left = 18
 corner_radius_top_right = 18
 corner_radius_bottom_right = 18
 corner_radius_bottom_left = 18
-
-[sub_resource type="Theme" id="Theme_dialog"]
 
 [node name="CustomizationScreen" type="Control"]
 texture_filter = 4
@@ -245,7 +244,7 @@ offset_bottom = 420.0
 theme_type_variation = &"DarkLabel"
 theme_override_fonts/font = ExtResource("7_black")
 theme_override_font_sizes/font_size = 60
-text = "AQUA"
+text = "RED"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -297,7 +296,7 @@ offset_bottom = 420.0
 theme_type_variation = &"DarkLabel"
 theme_override_fonts/font = ExtResource("7_black")
 theme_override_font_sizes/font_size = 60
-text = "RED"
+text = "BLUE"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -350,7 +349,7 @@ offset_bottom = 420.0
 theme_type_variation = &"DarkLabel"
 theme_override_fonts/font = ExtResource("7_black")
 theme_override_font_sizes/font_size = 60
-text = "GREEN"
+text = "BLACK"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -377,12 +376,12 @@ layout_mode = 0
 offset_left = 1278.0
 offset_top = 258.0
 offset_right = 1836.0
-offset_bottom = 752.0
+offset_bottom = 836.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_map_panel")
 
 [node name="MapOptions" type="VBoxContainer" parent="MapPanel"]
 layout_mode = 2
-theme_override_constants/separation = 26
+theme_override_constants/separation = 20
 
 [node name="MapText" type="Label" parent="MapPanel/MapOptions"]
 layout_mode = 2
@@ -392,7 +391,7 @@ theme_override_font_sizes/font_size = 52
 text = "SELECT MAP"
 
 [node name="Map1" type="Button" parent="MapPanel/MapOptions" groups=["confirm_sfx"]]
-custom_minimum_size = Vector2(0, 168)
+custom_minimum_size = Vector2(0, 132)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -407,7 +406,7 @@ button_group = ExtResource("5_maps")
 script = ExtResource("hover_button")
 
 [node name="TrackIcon" type="Line2D" parent="MapPanel/MapOptions/Map1"]
-position = Vector2(34, 46)
+position = Vector2(34, 22)
 points = PackedVector2Array(14, 30, 36, 20, 62, 30, 84, 26, 100, 8, 118, 6, 128, 24, 124, 52, 104, 70, 64, 76, 22, 72, 6, 56)
 closed = true
 width = 12.0
@@ -418,9 +417,9 @@ antialiased = true
 [node name="Name" type="Label" parent="MapPanel/MapOptions/Map1"]
 layout_mode = 0
 offset_left = 196.0
-offset_top = 34.0
+offset_top = 14.0
 offset_right = 480.0
-offset_bottom = 96.0
+offset_bottom = 72.0
 theme_type_variation = &"DarkLabel"
 theme_override_fonts/font = ExtResource("7_black")
 theme_override_font_sizes/font_size = 46
@@ -429,15 +428,59 @@ text = "CIRCUIT"
 [node name="Info" type="Label" parent="MapPanel/MapOptions/Map1"]
 layout_mode = 0
 offset_left = 198.0
-offset_top = 96.0
+offset_top = 72.0
 offset_right = 480.0
-offset_bottom = 132.0
+offset_bottom = 108.0
+theme_override_colors/font_color = Color(0.357, 0.396, 0.471, 1)
+theme_override_font_sizes/font_size = 26
+text = "3 laps"
+
+[node name="Moonside" type="Button" parent="MapPanel/MapOptions" groups=["confirm_sfx"]]
+custom_minimum_size = Vector2(0, 132)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_styles/focus = SubResource("StyleBoxEmpty_none")
+theme_override_styles/hover_pressed = SubResource("StyleBoxFlat_map_selected")
+theme_override_styles/hover = SubResource("StyleBoxFlat_map_option")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_map_selected")
+theme_override_styles/normal = SubResource("StyleBoxFlat_map_option")
+toggle_mode = true
+button_group = ExtResource("5_maps")
+script = ExtResource("hover_button")
+
+[node name="TrackIcon" type="Line2D" parent="MapPanel/MapOptions/Moonside"]
+position = Vector2(34, 22)
+points = PackedVector2Array(14, 30, 36, 20, 62, 30, 84, 26, 100, 8, 118, 6, 128, 24, 124, 52, 104, 70, 64, 76, 22, 72, 6, 56)
+closed = true
+width = 12.0
+default_color = Color(0.616, 0, 1, 1)
+joint_mode = 2
+antialiased = true
+
+[node name="Name" type="Label" parent="MapPanel/MapOptions/Moonside"]
+layout_mode = 0
+offset_left = 196.0
+offset_top = 14.0
+offset_right = 480.0
+offset_bottom = 72.0
+theme_type_variation = &"DarkLabel"
+theme_override_fonts/font = ExtResource("7_black")
+theme_override_font_sizes/font_size = 46
+text = "MOONSIDE"
+
+[node name="Info" type="Label" parent="MapPanel/MapOptions/Moonside"]
+layout_mode = 0
+offset_left = 198.0
+offset_top = 72.0
+offset_right = 480.0
+offset_bottom = 108.0
 theme_override_colors/font_color = Color(0.357, 0.396, 0.471, 1)
 theme_override_font_sizes/font_size = 26
 text = "3 laps"
 
 [node name="FileSelect" type="Button" parent="MapPanel/MapOptions"]
-custom_minimum_size = Vector2(0, 168)
+custom_minimum_size = Vector2(0, 132)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -453,9 +496,9 @@ script = ExtResource("hover_button")
 [node name="IconBox" type="Panel" parent="MapPanel/MapOptions/FileSelect"]
 layout_mode = 0
 offset_left = 28.0
-offset_top = 26.0
-offset_right = 144.0
-offset_bottom = 142.0
+offset_top = 18.0
+offset_right = 124.0
+offset_bottom = 114.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_icon_box")
 
@@ -476,9 +519,9 @@ vertical_alignment = 1
 [node name="Name" type="Label" parent="MapPanel/MapOptions/FileSelect"]
 layout_mode = 0
 offset_left = 172.0
-offset_top = 26.0
+offset_top = 10.0
 offset_right = 480.0
-offset_bottom = 80.0
+offset_bottom = 56.0
 theme_type_variation = &"DarkLabel"
 theme_override_fonts/font = ExtResource("7_black")
 theme_override_font_sizes/font_size = 35
@@ -487,22 +530,14 @@ text = "CUSTOM TRACK"
 [node name="Info" type="Label" parent="MapPanel/MapOptions/FileSelect"]
 layout_mode = 0
 offset_left = 174.0
-offset_top = 80.0
+offset_top = 56.0
 offset_right = 480.0
-offset_bottom = 148.0
+offset_bottom = 122.0
 theme_override_colors/font_color = Color(0.357, 0.396, 0.471, 1)
 theme_override_font_sizes/font_size = 24
 text = "Load from Track
 Builder"
 text_overrun_behavior = 3
-
-[node name="FileDialog" type="FileDialog" parent="."]
-title = "Open a File"
-size = Vector2i(900, 520)
-theme = SubResource("Theme_dialog")
-ok_button_text = "Open"
-file_mode = 0
-filters = PackedStringArray("*.tscn;text/tscn")
 
 [node name="StatusBar" parent="." instance=ExtResource("9_statusbar")]
 layout_mode = 1
@@ -535,7 +570,11 @@ text = "RACE!"
 script = ExtResource("hover_button")
 hover_sound = true
 
+[node name="TrackPicker" parent="." instance=ExtResource("10_picker")]
+layout_mode = 1
+
 [connection signal="pressed" from="BackButton" to="." method="_on_back_button_pressed"]
 [connection signal="pressed" from="MapPanel/MapOptions/Map1" to="." method="_on_circuit_pressed"]
+[connection signal="pressed" from="MapPanel/MapOptions/Moonside" to="." method="_on_moonside_pressed"]
 [connection signal="pressed" from="MapPanel/MapOptions/FileSelect" to="." method="_on_file_select_pressed"]
 [connection signal="pressed" from="ConfirmButton" to="." method="_on_confirm_button_pressed"]

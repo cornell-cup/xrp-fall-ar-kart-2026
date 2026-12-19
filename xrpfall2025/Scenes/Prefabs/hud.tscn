@@ -1,13 +1,14 @@
-[gd_scene load_steps=13 format=3 uid="uid://drsnmi4pkc6t5"]
+[gd_scene load_steps=14 format=3 uid="uid://drsnmi4pkc6t5"]
 
-[ext_resource type="Script" uid="uid://cvcplcwtt1s7c" path="res://Scripts/hud.gd" id="1_p8haq"]
+[ext_resource type="Script" uid="uid://cvcplcwtt1s7c" path="res://Scripts/UI/hud.gd" id="1_p8haq"]
 [ext_resource type="Theme" uid="uid://dtpq031k23ppy" path="res://Assets/ar_kart_ui/godot/ar_kart_theme.tres" id="2_theme"]
 [ext_resource type="FontVariation" uid="uid://d37faedn21306" path="res://UI/rubik_black.tres" id="3_black"]
 [ext_resource type="Texture2D" uid="uid://bb5awdu5id2fw" path="res://Assets/ar_kart_ui/hud/place_badge@2x.png" id="4_badge"]
 [ext_resource type="Texture2D" uid="uid://cm7pd0vorx8mf" path="res://Assets/ar_kart_ui/items/item_slot_empty@2x.png" id="5_slot"]
 [ext_resource type="Texture2D" uid="uid://b06g2fosl3thd" path="res://Assets/ar_kart_ui/items/item_fast@2x.png" id="6_fast"]
 [ext_resource type="Texture2D" uid="uid://bovox3g7w3ngu" path="res://Assets/ar_kart_ui/icons/icon_warning_white@2x.png" id="8_warning"]
-[ext_resource type="Script" uid="uid://op70qnfkwf5d" path="res://Scripts/hover_button.gd" id="hover_button"]
+[ext_resource type="PackedScene" path="res://Scenes/Prefabs/status_bar.tscn" id="9_statusbar"]
+[ext_resource type="Script" uid="uid://op70qnfkwf5d" path="res://Scripts/UI/hover_button.gd" id="hover_button"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dark_pill"]
 content_margin_left = 26.0
@@ -51,6 +52,7 @@ content_margin_top = 50.0
 content_margin_right = 70.0
 content_margin_bottom = 60.0
 bg_color = Color(0.086, 0.11, 0.157, 1)
+border_width_top = 9
 border_width_bottom = 10
 border_color = Color(0.043, 0.059, 0.09, 1)
 corner_radius_top_left = 52
@@ -241,16 +243,6 @@ theme_override_font_sizes/font_size = 26
 text = "E TO USE"
 horizontal_alignment = 1
 
-[node name="LapButton" type="Button" parent="Images"]
-visible = false
-layout_mode = 0
-offset_left = 1220.0
-offset_top = 60.0
-offset_right = 1400.0
-offset_bottom = 150.0
-theme_type_variation = &"BlackButton"
-text = "LAP"
-
 [node name="TelemetryWindow" type="VBoxContainer" parent="."]
 visible = false
 layout_mode = 0
@@ -337,8 +329,8 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_top = -164.0
-offset_bottom = -62.0
+offset_top = -256.0
+offset_bottom = -154.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
@@ -363,6 +355,20 @@ theme_override_font_sizes/font_size = 44
 text = "Off track! Drive back to the road"
 vertical_alignment = 1
 uppercase = true
+
+[node name="StatusBar" parent="." instance=ExtResource("9_statusbar")]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -684.0
+offset_top = -126.0
+offset_right = -60.0
+offset_bottom = -60.0
+grow_horizontal = 0
+grow_vertical = 0
 
 [node name="CountdownLabel" type="Label" parent="."]
 process_mode = 1
@@ -457,6 +463,5 @@ theme_override_font_sizes/font_size = 48
 text = "HOME"
 script = ExtResource("hover_button")
 
-[connection signal="pressed" from="Images/LapButton" to="." method="_on_lap_button_pressed"]
 [connection signal="pressed" from="PauseMenu/Card/Column/ResumeButton" to="." method="_on_resume_button_pressed"]
 [connection signal="pressed" from="PauseMenu/Card/Column/Home" to="." method="_on_home_pressed"]

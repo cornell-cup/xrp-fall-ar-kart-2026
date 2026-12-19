@@ -23,8 +23,8 @@ venv/
 
 road_models.blend
 xrpfall2025/export/
-xrpfall2025/Scripts/build/
-xrpfall2025/Scripts/dist/
+xrpfall2025/Scripts/Python/build/
+xrpfall2025/Scripts/Python/dist/
 
 __pycache__/
 *.pyc
@@ -32,3 +32,14 @@ xrpfall2025/apriltag_detector
 xrpfall2025/laptop_fusion
 xrpfall2025/fusion/
 xrpfall2025/fusion.log
+xrpfall2025/wheel_bridge.log
+
+# personal editor settings (paths differ on every machine)
+.vscode/
+
+# Local tests and offline camera measurements
+/tests/
+/camera-reports/
+
+# Earlier localization experiments, not used by the game
+/Localization/

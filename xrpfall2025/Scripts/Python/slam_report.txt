@@ -1,0 +1,26 @@
+SLAM tag map from runs/lap1, runs/lap2
+
+runs/lap1: the odometry's end was 0.094 m and 2.1 deg off where the optimised path ends
+runs/lap2: the odometry's end was 0.151 m and 3.3 deg off where the optimised path ends
+
+runs/lap1: the kart really drove x1.0613 the distance the encoders said, and turned x0.9985 what the gyro said
+runs/lap2: the kart really drove x1.0627 the distance the encoders said, and turned x1.0058 what the gyro said
+  (from the tags; with several runs these should agree. In laptop_fusion.py that's WHEEL_RADIUS x the first, GYRO_SCALE x the second)
+
+tag   x (m)    y (m)    z (m)   faces    sightings  position sd   angle sd   residual RMS     spread before -> after   down-weighted
+  0  +0.510  +1.246   0.219    -0.5      166       2.7 cm     0.90 deg    0.8 cm  1.1 deg     7.9 cm ->  0.8 cm        0
+  1  -1.641  -1.186   0.020   +67.4      174       2.4 cm     0.88 deg    0.8 cm  2.2 deg    19.4 cm ->  0.8 cm        4
+  2  -0.174  +3.316   0.021   -59.0      204       3.3 cm     0.82 deg    1.7 cm  2.3 deg     3.2 cm ->  1.6 cm        8
+  3  +0.003  +0.712   0.220   -87.1     1349       0.3 cm     0.33 deg    0.5 cm  1.0 deg     6.3 cm ->  0.5 cm        0
+  4  -2.139  -0.357   0.007   +33.5      159       3.0 cm     0.88 deg    1.0 cm  1.9 deg    17.4 cm ->  1.0 cm        1
+  5  +1.047  +3.946   0.017  -150.7      244       4.1 cm     0.91 deg    4.9 cm  5.1 deg     6.5 cm ->  4.8 cm       22
+  6  +2.164  +3.035   0.105  -176.1      265       3.9 cm     0.92 deg    1.0 cm  1.6 deg     9.6 cm ->  1.0 cm        4
+  7  +2.002  +1.799   0.088  +153.3      182       3.7 cm     0.90 deg    0.8 cm  1.6 deg    10.9 cm ->  0.8 cm        2
+  8  +1.345  +1.254   0.068  +108.3      351       3.1 cm     0.84 deg    0.9 cm  1.3 deg     8.2 cm ->  0.9 cm        2
+  9  -2.050  +0.800   0.065   -21.2      160       3.0 cm     0.89 deg    0.7 cm  1.8 deg    13.0 cm ->  0.7 cm        2
+ 10  -1.004  -1.654   0.112   +73.1      147       2.6 cm     0.90 deg    1.0 cm  1.9 deg    20.8 cm ->  1.0 cm        3
+ 11  -0.183  -1.417   0.070  +134.2      142       2.3 cm     0.88 deg    1.0 cm  2.7 deg    18.9 cm ->  1.0 cm        5
+
+faces: the direction the tag faces on the floor (deg, counter-clockwise from +x)
+spread: how far apart its sightings put the tag (RMS), with the odometry alone vs after
+down-weighted: sightings off by more than --huber sd (orientation flips, bad detections)

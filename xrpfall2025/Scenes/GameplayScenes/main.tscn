@@ -1,30 +1,58 @@
-[gd_scene load_steps=15 format=3 uid="uid://bd4sj4dkmbaqg"]
+[gd_scene load_steps=13 format=3 uid="uid://bd4sj4dkmbaqg"]
 
 [ext_resource type="PackedScene" uid="uid://sdm8yxrkofoh" path="res://Scenes/Prefabs/item_manager.tscn" id="1_evp6a"]
 [ext_resource type="PackedScene" uid="uid://dnkv3f1fu5fc8" path="res://Scenes/Prefabs/scene_manager.tscn" id="1_hx62u"]
-[ext_resource type="PackedScene" uid="uid://bhdc8up14ky8k" path="res://Scenes/Prefabs/track.tscn" id="2_hx62u"]
 [ext_resource type="PackedScene" uid="uid://drsnmi4pkc6t5" path="res://Scenes/Prefabs/hud.tscn" id="2_pw4we"]
 [ext_resource type="PackedScene" uid="uid://cq8d54wgym507" path="res://Scenes/Prefabs/CarManager.tscn" id="2_t5l7q"]
 [ext_resource type="PackedScene" uid="uid://dqemkqrkjrxoy" path="res://Scenes/Prefabs/checkpoint_manager.tscn" id="5_hbpqu"]
 [ext_resource type="PackedScene" uid="uid://b0pyubict3ifh" path="res://Scenes/Prefabs/finishline.tscn" id="5_t5l7q"]
 [ext_resource type="Script" uid="uid://bonnmavfkfsmn" path="res://Scenes/GameplayScenes/track_loader.gd" id="5_v66ti"]
-[ext_resource type="Script" path="res://Scripts/minimap_2d.gd" id="10_minimap"]
+[ext_resource type="Script" uid="uid://bt3tde2617biy" path="res://Scripts/UI/minimap_2d.gd" id="10_minimap"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
 size = Vector3(400, 1, 400)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ground"]
-albedo_color = Color(0.520673, 0.458974, 0.658289, 1)
+[sub_resource type="Shader" id="Shader_checker"]
+code = "shader_type spatial;
+
+// White and grey checkerboard, fixed to the world so it doesn't move with the mesh.
+// square_size is in world units (50 = 1 m, so 25 = 50 cm, the same as the minimap grid_spacing)
+uniform vec4 color_a : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform vec4 color_b : source_color = vec4(0.55, 0.65, 0.85, 1.0);
+uniform float square_size = 25.0;
+
+varying vec3 world_pos;
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	// box-filtered checker: blends to the average colour far away instead of shimmering
+	vec2 p = world_pos.xz / square_size;
+	vec2 w = fwidth(p) + 0.0001;
+	vec2 i = 2.0 * (abs(fract((p - 0.5 * w) * 0.5) - 0.5) - abs(fract((p + 0.5 * w) * 0.5) - 0.5)) / w;
+	float k = 0.5 - 0.5 * i.x * i.y;
+	ALBEDO = mix(color_a.rgb, color_b.rgb, k);
+	ROUGHNESS = 0.9;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ground"]
+render_priority = 0
+shader = SubResource("Shader_checker")
+shader_parameter/color_a = Color(1, 1, 1, 1)
+shader_parameter/color_b = Color(0.55, 0.65, 0.85, 1)
+shader_parameter/square_size = 25.0
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
-material = SubResource("StandardMaterial3D_ground")
+material = SubResource("ShaderMaterial_ground")
 size = Vector2(400, 400)
 
 [node name="Node" type="Node"]
 
-[node name="SceneManager" parent="." node_paths=PackedStringArray("carManager", "track", "track_loader", "itemManager", "finishline", "checkpointManager") instance=ExtResource("1_hx62u")]
+[node name="SceneManager" parent="." node_paths=PackedStringArray("carManager", "track_loader", "itemManager", "finishline", "checkpointManager") instance=ExtResource("1_hx62u")]
 carManager = NodePath("../CarManager")
-track = NodePath("../Track")
 track_loader = NodePath("../TrackLoader")
 itemManager = NodePath("../ItemManager")
 finishline = NodePath("../Finishline")
@@ -34,18 +62,9 @@ checkpointManager = NodePath("../Checkpoint Manager")
 
 [node name="ItemManager" parent="." instance=ExtResource("1_evp6a")]
 
-[node name="Track" parent="." instance=ExtResource("2_hx62u")]
-
 [node name="TrackLoader" type="Node" parent="."]
 script = ExtResource("5_v66ti")
-filePath = "res://test_save5.tscn"
 scale = 50.0
-
-[node name="FileDialog" type="FileDialog" parent="TrackLoader"]
-title = "Open a File"
-ok_button_text = "Open"
-file_mode = 0
-filters = PackedStringArray("*.tscn;text/tscn")
 
 [node name="Checkpoint Manager" parent="." instance=ExtResource("5_hbpqu")]
 
@@ -57,8 +76,8 @@ filters = PackedStringArray("*.tscn;text/tscn")
 shape = SubResource("BoxShape3D_ground")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Ground"]
-layers = 3
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+layers = 3
 mesh = SubResource("PlaneMesh_ground")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]

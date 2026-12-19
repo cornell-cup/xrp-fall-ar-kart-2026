@@ -12,19 +12,17 @@ config_version=5
 
 config/name="AR Kart Racing"
 run/main_scene="res://Scenes/GameplayScenes/loading_screen.tscn"
+run/max_fps=60
 config/features=PackedStringArray("4.4", "C#", "Forward Plus")
 config/icon="res://Assets/Images/icon.svg"
 
 [autoload]
 
-NetworkReceiver="*res://Scripts/NetworkReceiver.gd"
-LevelData="*res://Scripts/level_data.gd"
-SoundManager="*res://Scripts/sound_manager.gd"
-SceneTransition="*res://Scripts/scene_transition.gd"
-
-[debug_draw_3d]
-
-settings/addon_root_folder="res://addons/debug_draw_3d"
+NetworkReceiver="*res://Scripts/Core/NetworkReceiver.gd"
+LevelData="*res://Scripts/Gameplay/level_data.gd"
+SoundManager="*res://Scripts/Gameplay/sound_manager.gd"
+SceneTransition="*res://Scripts/UI/scene_transition.gd"
+WheelMenu="*res://Scripts/UI/wheel_menu.gd"
 
 [display]
 
@@ -82,3 +80,4 @@ use_item={
 [rendering]
 
 environment/defaults/default_clear_color=Color(0.301961, 0.301961, 0.301961, 0)
+textures/vram_compression/import_etc2_astc=true
