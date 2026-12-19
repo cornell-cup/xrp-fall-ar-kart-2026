@@ -38,7 +38,7 @@ Python 3.11 to 3.13 all work.
 pip install numpy opencv-python-headless pupil-apriltags pyinstaller pyusb libusb-package hidapi
 python -c "import cv2, numpy, pupil_apriltags, PyInstaller, usb, libusb_package, hid; print('OK')"
 ```
-`pyusb`, `libusb-package` and `hidapi` are for the steering wheels. macOS can't use a Thrustmaster TMX or a Logitech G29 as a game controller, so the game runs `Scripts/Python/fusion_wheel_bridge.py` to read them (TMX over USB, G29 through hidapi; put the G29's switch on **PC**, or **PS3** on older wheels). Check a wheel's raw readings with `python Scripts/Python/fusion_wheel_bridge.py --dump`.
+`pyusb`, `libusb-package` and `hidapi` are for the steering wheels. macOS can't use a Logitech G29 as a game controller, so the game runs `Scripts/Python/fusion_wheel_bridge.py` to read them (Logitech G29 through hidapi; put the G29's switch on **PC**, or **PS3** on older wheels). Check a wheel's raw readings with `python Scripts/Python/fusion_wheel_bridge.py --dump`.
 
 When you run the game from the Godot editor, it starts `Scripts/Python/laptop_fusion.py` (the camera and
 localization) with the `ar-kart` conda Python automatically. If it can't find that Python (the Godot
@@ -116,8 +116,7 @@ the same build to `xrpfall2025/export/windows/` and `xrpfall2025/export/xrpFall2
 It removes the intermediate Godot files after packaging. Logs are in
 `%APPDATA%\Godot\app_userdata\AR Kart Racing\`.
 
-The Logitech G29 uses HID in PC or PS3 mode. The Thrustmaster TMX uses libusb and
-requires the USB interface to be accessible to the bridge. A Windows driver that holds
+The Logitech G29 uses HID in PC or PS3 mode. A Windows driver that holds
 the device exclusively can prevent detection.
 
 ## The kart
